@@ -86,7 +86,7 @@ export default function DashboardsPage() {
     <div className="p-4 sm:p-6 md:p-8">
       {/* Header - only show when not viewing a specific dashboard */}
       {!activeDashboardId && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Dashboards</h1>
             <p className="text-muted-foreground mt-1 sm:mt-2 text-sm sm:text-base">Create personalized views of your work</p>

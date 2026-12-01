@@ -397,7 +397,7 @@ export default function DashboardPage() {
 
         {/* Progress + deadlines */}
         {tasks.length > 0 && (
-          <section className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
+          <section className="grid grid-cols-1 gap-3 lg:grid-cols-[1.6fr_1fr]">
             <div className="rounded-xl border border-border bg-card p-4">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-medium text-foreground">Progress</span>
@@ -466,7 +466,7 @@ export default function DashboardPage() {
         {organizations.length === 0 ? (
           <EmptyWorkspaceState />
         ) : (
-          <section className="grid gap-4 lg:grid-cols-3">
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="rounded-xl border border-border bg-card p-4 lg:col-span-1">
               <SectionHeader title="Recent tasks" href="/tasks" />
               {recentTasks.length > 0 ? (
@@ -695,12 +695,12 @@ function DashboardSkeleton() {
         <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
         </div>
-        <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.6fr_1fr]">
           <Skeleton className="h-32 rounded-xl" />
           <Skeleton className="h-32 rounded-xl" />
         </div>
         <Skeleton className="h-32 rounded-xl" />
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Skeleton className="h-64 rounded-xl" />
           <Skeleton className="h-64 rounded-xl" />
           <Skeleton className="h-64 rounded-xl" />

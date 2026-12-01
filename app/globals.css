@@ -257,3 +257,12 @@ textarea::placeholder,
 
 /* .brand-surface used to scope the blue to marketing pages; the app now uses it everywhere. */
 .brand-surface {}
+
+/* Phones: iOS zooms the page when focusing a field under 16px, and many fields here use text-xs/sm. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

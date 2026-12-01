@@ -387,7 +387,7 @@ export default function UserManualPage() {
         {/* Table of Contents */}
         <div className="bg-card border border-border rounded-xl p-6 mb-12">
           <h2 className="text-lg font-semibold text-foreground mb-4">Table of Contents</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {sections.map((section) => {
               const Icon = section.icon;
               return (

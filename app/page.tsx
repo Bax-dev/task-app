@@ -110,7 +110,7 @@ export default function Home() {
 
       {/* ─── Hero: headline + email capture, product preview ─── */}
       <section className="relative overflow-hidden bg-gradient-to-b from-brand-tint to-background">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28 grid lg:grid-cols-[1fr_1.15fr] gap-12 items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28 grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-12 items-center">
           <div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.05] tracking-tight text-brand-navy">
               Move work forward, together.
@@ -182,7 +182,7 @@ export default function Home() {
               <p className="mt-3 text-muted-foreground">Columns, statuses, work types and fields are <em className="font-medium text-primary">all yours</em> to change, any time.</p>
             </div>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {USE_CASES.map(({ icon: Icon, name, desc, tint }) => (
               <div key={name} className="bg-card border border-border rounded-lg p-6">
                 <span className={`w-11 h-11 rounded-md flex items-center justify-center mb-5 ${tint}`}><Icon className="w-5 h-5" /></span>
@@ -200,7 +200,7 @@ export default function Home() {
           <Eyebrow>Everything your team needs</Eyebrow>
           <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-brand-navy">Built for every kind of team</h2>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
           {CAPABILITIES.map(({ icon: Icon, title, desc }) => (
             <div key={title}>
               <Icon className="w-7 h-7 text-primary mb-4" />
@@ -229,7 +229,7 @@ export default function Home() {
           <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-brand-navy">A plan for every stage</h2>
           <p className="mt-4 text-lg text-muted-foreground"><em className="font-medium text-primary">Start free.</em> Upgrade when your team grows.</p>
         </div>
-        <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
           {PLANS.map((plan) => (
             <div
               key={plan.name}

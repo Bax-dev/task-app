@@ -185,7 +185,7 @@ export default function AcceptInvitePage({
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.12),_transparent_30%),radial-gradient(circle_at_bottom_right,_rgba(16,185,129,0.12),_transparent_30%)] bg-background px-4 py-10">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl items-center">
-        <div className="grid w-full gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="grid grid-cols-1 w-full gap-8 lg:grid-cols-[1.05fr_0.95fr]">
           <div className="hidden lg:block">
             <div className="max-w-xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">

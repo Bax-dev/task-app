@@ -51,7 +51,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="flex flex-1 min-h-0">
         {/* Mobile sidebar */}
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
-          <SheetContent side="left" className="w-64 p-0 gap-0 md:hidden">
+          <SheetContent side="left" className="w-64 p-0 pt-10 gap-0 md:hidden">
             <SheetTitle className="sr-only">Navigation</SheetTitle>
             <Sidebar onClose={() => setSidebarOpen(false)} collapsed={false} />
           </SheetContent>
