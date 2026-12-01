@@ -99,6 +99,12 @@ export default function CreateTaskForm({ projectId: fixedProjectId, projects = [
   const [createTask, { isLoading: isCreating }] = useCreateTaskMutation();
 
   // Picker mode: keep the project inside the chosen space, and remember the choice.
+  // A remembered space can disappear (deleted, or access removed): fall back to the first one available.
+  useEffect(() => {
+    if (fixedProjectId || !spaceOptions.length) return;
+    if (!spaceOptions.some((s) => s.id === spaceId)) setSpaceId(spaceOptions[0].id);
+  }, [fixedProjectId, spaceOptions, spaceId]);
+
   useEffect(() => {
     if (fixedProjectId) return;
     if (!spaceProjects.some((p: any) => p.id === pickedProjectId)) setPickedProjectId(spaceProjects[0]?.id || '');

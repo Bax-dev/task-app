@@ -52,7 +52,7 @@ export default function IssueTypesPage() {
   return (
     <div className="p-4 sm:p-6 md:p-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Issue Types</h1>
           <p className="text-muted-foreground mt-1 sm:mt-2 text-sm sm:text-base">

@@ -206,7 +206,7 @@ export default function FeatureTabs() {
       </div>
 
       {/* Content */}
-      <div className="grid md:grid-cols-2 gap-12 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-start">
         <div className="space-y-6">
           <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center">
             <Icon className="w-7 h-7 text-primary" />

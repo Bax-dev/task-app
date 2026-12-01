@@ -367,7 +367,7 @@ export default function TaskDetailPage({
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_280px]">
         {/* Main content */}
         <div className="space-y-5 min-w-0">
           {/* Description */}
@@ -749,7 +749,7 @@ function TaskDetailSkeleton() {
     <div className="p-4 sm:p-6 max-w-7xl mx-auto">
       <Skeleton className="h-4 w-24 mb-3" />
       <Skeleton className="h-8 w-2/3 mb-5" />
-      <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_280px]">
         <div className="space-y-4">
           <Skeleton className="h-20 w-full rounded-lg" />
           <Skeleton className="h-40 w-full rounded-xl" />

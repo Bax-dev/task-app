@@ -556,7 +556,7 @@ function BoardDetailView({
   return (
     <div className="flex flex-col h-full">
       {/* Board header */}
-      <div className="flex items-center gap-4 mb-6 px-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-6 px-1">
         <Button variant="ghost" size="icon" onClick={onBack} aria-label="Back to boards" className="shrink-0">
           <ArrowLeft className="w-5 h-5" />
         </Button>
@@ -566,7 +566,7 @@ function BoardDetailView({
             <p className="text-sm text-muted-foreground truncate mt-0.5">{board.description}</p>
           )}
         </div>
-        <div className="flex items-center gap-3 text-sm text-muted-foreground shrink-0">
+        <div className="flex items-center gap-3 text-sm text-muted-foreground shrink-0 w-full pl-14 sm:w-auto sm:pl-0">
           <div className="flex items-center gap-1.5">
             <Columns className="w-4 h-4" />
             <span>{columns.length} columns</span>

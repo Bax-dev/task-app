@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useGetOrganizationQuery, useGetSpaceQuery, useGetProjectQuery, useGetTaskQuery } from '@/store/api';
+import { useGetOrganizationQuery, useGetSpaceQuery, useGetProjectQuery, useGetTaskQuery, useGetNoteQuery } from '@/store/api';
 
 const LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
@@ -50,15 +50,18 @@ export default function Breadcrumbs() {
   const spaceId = idAfter(segments, 'spaces');
   const projectId = idAfter(segments, 'projects');
   const taskId = idAfter(segments, 'tasks');
+  const noteId = idAfter(segments, 'notes');
   const { data: org } = useGetOrganizationQuery(orgId!, { skip: !orgId });
   const { data: space } = useGetSpaceQuery(spaceId!, { skip: !spaceId });
   const { data: project } = useGetProjectQuery(projectId!, { skip: !projectId });
   const { data: task } = useGetTaskQuery(taskId!, { skip: !taskId });
+  const { data: note } = useGetNoteQuery(noteId!, { skip: !noteId });
   const names: Record<string, string | undefined> = {
     ...(orgId && { [orgId]: org?.name }),
     ...(spaceId && { [spaceId]: space?.name }),
     ...(projectId && { [projectId]: project?.name }),
     ...(taskId && { [taskId]: task?.title }),
+    ...(noteId && { [noteId]: note?.title }),
   };
 
   if (segments.length < 2) return null;

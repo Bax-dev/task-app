@@ -121,7 +121,7 @@ export default function TaskBoard({ projectId, tasksByStatus }: TaskBoardProps) 
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className="grid gap-4 xl:grid-cols-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-4 md:grid-cols-2">
         {columns.map((column) => (
           <TaskColumn
             key={column.key}
