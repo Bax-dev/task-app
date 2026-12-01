@@ -66,7 +66,7 @@ export default function NewOrgForm() {
           placeholder="my-organization"
           required
           disabled={isCreating}
-          pattern="^[a-z0-9-]+$"
+          pattern="^[a-z0-9\-]+$"
         />
         <p className="text-xs text-muted-foreground">
           Only lowercase letters, numbers, and hyphens

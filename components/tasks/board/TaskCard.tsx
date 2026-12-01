@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { taskKey } from '@/lib/task-key';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
@@ -64,7 +65,7 @@ export default function TaskCard({
           <div className="min-w-0 flex-1">
             {task.taskNumber && (
               <span className="mb-1 block text-[11px] font-mono text-muted-foreground">
-                TSK-{task.project?.space?.organization?.slug?.toUpperCase() || 'ORG'}-{task.taskNumber}
+                {taskKey(task)}
               </span>
             )}
             <Link href={`/projects/${projectId}/tasks/${task.id}`}>

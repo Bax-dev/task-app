@@ -14,6 +14,8 @@ export const updateSprintSchema = z.object({
   startDate: z.string().date().optional().nullable(),
   endDate: z.string().date().optional().nullable(),
   status: z.enum(['PLANNING', 'ACTIVE', 'COMPLETED']).optional(),
+  // When completing: where unfinished tasks go. 'BACKLOG' (default) or another open sprint's id.
+  moveOpenTasksTo: z.union([z.literal('BACKLOG'), z.string().uuid()]).optional(),
 });
 
 export const sprintTaskSchema = z.object({

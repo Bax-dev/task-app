@@ -16,7 +16,7 @@ const ThemeContext = createContext<ThemeValue>({ theme: 'system', resolvedTheme:
 
 /**
  * Light/dark mode from the signed-in user's saved preferences (no browser storage).
- * Signed-out visitors follow their device. The inline script in the root layout sets the first paint.
+ * Signed-out visitors get light (white) by default.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();

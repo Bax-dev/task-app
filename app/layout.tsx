@@ -13,10 +13,7 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
-  ],
+  themeColor: '#ffffff',
 };
 
 export const metadata: Metadata = {
@@ -81,12 +78,6 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* First paint follows the device; the signed-in user's saved mode applies once preferences load. No browser storage. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: "if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')",
-          }}
-        />
       </head>
       <body className={`font-sans ${plexMono.variable} antialiased`}>
         <StoreProvider>

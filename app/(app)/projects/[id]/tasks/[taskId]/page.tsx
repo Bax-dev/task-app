@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useEffect, useMemo, useRef, useState } from 'react';
+import { taskKey } from '@/lib/task-key';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -285,7 +286,7 @@ export default function TaskDetailPage({
         <div className="flex-1 min-w-0">
           {task.taskNumber && (
             <span className="inline-block text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded mb-1.5">
-              {task.project?.space?.organization?.slug?.toUpperCase() || 'ORG'}-{task.taskNumber}
+              {taskKey(task)}
             </span>
           )}
           {editingTitle ? (
@@ -421,7 +422,7 @@ export default function TaskDetailPage({
           {/* Linked tasks */}
           <section className="rounded-xl border border-border bg-card p-4">
             <h3 className="text-sm font-semibold text-foreground mb-3">Linked tasks</h3>
-            <TaskIssueLinks taskId={taskId} projectId={projectId} readOnly={isGuest} />
+            <TaskIssueLinks taskId={taskId} projectId={projectId} readOnly={isGuest} orgSlug={task.project?.space?.organization?.slug} />
           </section>
 
           {/* Attachments */}
@@ -549,6 +550,11 @@ export default function TaskDetailPage({
                   onBlur={() => {
                     updateField({ dueDate: editDueDate ? new Date(editDueDate).toISOString() : null }, 'Due date updated');
                     setEditingDueDate(false);
+                  }}
+                  onKeyDown={(e) => {
+                    // Enter saves (blur runs the save); Escape cancels without saving.
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                    if (e.key === 'Escape') setEditingDueDate(false);
                   }}
                 />
               </div>

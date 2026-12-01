@@ -272,7 +272,11 @@ export default function TasksPage() {
               onViewChange={(mode) => dispatch(setView({ page: 'tasks', mode }))}
             />
             <Dialog open={open} onOpenChange={setOpen}>
-              <DialogContent className="max-w-xl max-h-[80vh] overflow-y-auto p-5">
+              <DialogContent
+                className="max-w-xl max-h-[80vh] overflow-y-auto p-5"
+                // Escape in an open picker (e.g. assignees) closes the picker, not the form with everything typed.
+                onEscapeKeyDown={(e) => { if (document.activeElement?.getAttribute('aria-expanded') === 'true') e.preventDefault(); }}
+              >
                 <DialogHeader className="mb-1">
                   <DialogTitle className="text-base">Create a task</DialogTitle>
                 </DialogHeader>

@@ -1,3 +1,4 @@
+import { logAudit } from '@/lib/audit';
 import { requireOrgMembership, requireOrgAdmin, verifyOrgMembership } from '@/lib/guards/org-guard';
 import { AutomationTrigger, AutomationAction, Prisma } from '@prisma/client';
 import { HttpError } from '@/lib/api-response';
@@ -28,7 +29,7 @@ export async function createAutomation(userId: string, dto: CreateAutomationDTO)
   await requireOrgAdmin(userId, dto.organizationId);
   const actionConfig = await validateRule(dto.organizationId, dto.action, dto.actionConfig, dto.conditions);
 
-  return automationModel.createAutomation({
+  const result = await automationModel.createAutomation({
     name: dto.name,
     description: dto.description,
     trigger: dto.trigger as AutomationTrigger,
@@ -39,6 +40,8 @@ export async function createAutomation(userId: string, dto: CreateAutomationDTO)
     organizationId: dto.organizationId,
     createdById: userId,
   });
+  logAudit({ userId, organizationId: dto.organizationId, description: `created automation "${result.name}"` });
+  return result;
 }
 
 export async function readAutomation(automationId: string, userId: string) {
@@ -79,5 +82,7 @@ export async function removeAutomation(automationId: string, userId: string) {
   if (!automation) throw new Error('Automation not found');
 
   await requireOrgAdmin(userId, automation.organization.id);
-  return automationModel.deleteAutomation(automationId);
+  const result = await automationModel.deleteAutomation(automationId);
+  logAudit({ userId, organizationId: automation.organization.id, description: `deleted automation "${automation.name}"` });
+  return result;
 }

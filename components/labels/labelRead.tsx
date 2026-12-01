@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { taskKey } from '@/lib/task-key';
 import {
   Tag, Search, Pencil, Trash2, Hash, BarChart3, AlertCircle, ListTodo, Plus, Loader2,
 } from 'lucide-react';
@@ -263,7 +264,7 @@ export default function LabelRead({
                         <div className="flex items-center gap-2 mb-1">
                           {task.taskNumber && (
                             <span className="text-xs font-mono text-muted-foreground">
-                              #{task.taskNumber}
+                              {taskKey(task)}
                             </span>
                           )}
                           <h3 className="font-medium text-foreground truncate">{task.title}</h3>

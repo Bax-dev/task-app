@@ -73,7 +73,7 @@ export default function AiAssistantPanel({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full max-w-[440px] p-0 gap-0 flex flex-col h-dvh">
-        <SheetHeader className="px-4 py-3 border-b border-border">
+        <SheetHeader className="pl-4 pr-12 py-3 border-b border-border">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">

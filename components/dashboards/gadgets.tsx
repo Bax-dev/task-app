@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { taskKey } from '@/lib/task-key';
 import Link from 'next/link';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend,
@@ -55,7 +56,7 @@ function TaskTable({ tasks, limit = 10 }: { tasks: Task[]; limit?: number }) {
         <tbody>
           {tasks.slice(0, limit).map((t) => (
             <tr key={t.id} className="border-b border-border last:border-0">
-              <td className="py-1.5 pr-2 text-xs text-muted-foreground whitespace-nowrap">#{t.taskNumber ?? '–'}</td>
+              <td className="py-1.5 pr-2 text-xs text-muted-foreground whitespace-nowrap">{taskKey(t) || '–'}</td>
               <td className="py-1.5 pr-2 max-w-0 w-full">
                 <Link href={`/projects/${t.projectId}/tasks/${t.id}`} className="block truncate hover:underline text-foreground">{t.title}</Link>
               </td>
@@ -233,7 +234,8 @@ export function GadgetConfig({ gadget: g, filters, onSave, onCancel }: {
       {usesFilter && (
         <div className="space-y-1.5">
           <Label htmlFor={`${g.id}-filter`}>Saved filter{g.type === 'filter' ? '' : ' (optional)'}</Label>
-          <Select value={c.filterId ?? NONE} onValueChange={(v) => set({ filterId: v === NONE ? null : v })}>
+          {/* Filter Results has no "All" option: an unmatched value would render blank, so show the placeholder. */}
+          <Select value={c.filterId ?? (g.type === 'filter' ? '' : NONE)} onValueChange={(v) => set({ filterId: v === NONE ? null : v })}>
             <SelectTrigger id={`${g.id}-filter`}><SelectValue placeholder="Choose a filter" /></SelectTrigger>
             <SelectContent>
               {g.type !== 'filter' && <SelectItem value={NONE}>All work items</SelectItem>}

@@ -1,6 +1,9 @@
 import { requireOrgMembership, requireOrgAdmin, requireNonGuest } from '@/lib/guards/org-guard';
 import { getAccessibleSpaceIds, requireTaskWrite } from '@/lib/guards/space-guard';
 import * as sprintModel from '../models';
+import { prisma } from '@/lib/db/client';
+import { HttpError } from '@/lib/api-response';
+import { logAudit } from '@/lib/audit';
 import { fireAutomations } from '@/app/api/modules/automations/engine';
 import { CreateSprintDTO, UpdateSprintDTO, SprintTaskDTO } from '../types';
 
@@ -25,7 +28,9 @@ export async function createSprint(userId: string, dto: CreateSprintDTO) {
     createdById: userId,
   });
 
-  return sprint;
+  const result = await sprint;
+  logAudit({ userId, organizationId: dto.organizationId, description: `created sprint "${result.name}"` });
+  return result;
 }
 
 export async function readSprint(sprintId: string, userId: string) {
@@ -46,6 +51,16 @@ export async function editSprint(sprintId: string, userId: string, dto: UpdateSp
   if (!sprint) throw new Error('Sprint not found');
 
   await requireNonGuest(userId, sprint.organizationId);
+  if (sprint.status === 'COMPLETED' && dto.status && dto.status !== 'COMPLETED') {
+    throw new HttpError('A completed sprint cannot be reopened', 400);
+  }
+
+  const completing = dto.status === 'COMPLETED' && sprint.status !== 'COMPLETED';
+  const target = completing && dto.moveOpenTasksTo && dto.moveOpenTasksTo !== 'BACKLOG' ? dto.moveOpenTasksTo : null;
+  if (target) {
+    const next = await prisma.sprint.findFirst({ where: { id: target, organizationId: sprint.organizationId, status: { not: 'COMPLETED' } }, select: { id: true } });
+    if (!next || target === sprintId) throw new HttpError('Choose an open sprint in this organization for unfinished tasks', 400);
+  }
 
   const updateData: any = {
     name: dto.name,
@@ -61,6 +76,25 @@ export async function editSprint(sprintId: string, userId: string, dto: UpdateSp
   }
 
   const updated = await sprintModel.updateSprint(sprintId, updateData);
+
+  if (completing) {
+    // Unfinished work moves on; the completed sprint keeps its rows as history. 'BACKLOG' = no open sprint.
+    const open = sprint.sprintTasks.filter((st) => !['DONE', 'CANCELLED', 'REJECTED'].includes(st.task.status));
+    if (target && open.length) {
+      await prisma.sprintTask.createMany({
+        data: open.map((st) => ({ sprintId: target, taskId: st.task.id, storyPoints: st.storyPoints })),
+        skipDuplicates: true,
+      });
+    }
+    logAudit({
+      userId,
+      organizationId: sprint.organizationId,
+      description: `completed sprint "${sprint.name}"${open.length ? ` (${open.length} unfinished → ${target ? 'next sprint' : 'backlog'})` : ''}`,
+    });
+  } else if (dto.status === 'ACTIVE' && sprint.status !== 'ACTIVE') {
+    logAudit({ userId, organizationId: sprint.organizationId, description: `started sprint "${sprint.name}"` });
+  }
+
   if (dto.status && dto.status !== sprint.status && (dto.status === 'ACTIVE' || dto.status === 'COMPLETED')) {
     fireAutomations({ trigger: dto.status === 'ACTIVE' ? 'SPRINT_STARTED' : 'SPRINT_COMPLETED', organizationId: sprint.organizationId, sprintId });
   }
@@ -77,7 +111,9 @@ export async function removeSprint(sprintId: string, userId: string) {
     await requireNonGuest(userId, sprint.organizationId);
   }
 
-  return sprintModel.deleteSprint(sprintId);
+  const result = await sprintModel.deleteSprint(sprintId);
+  logAudit({ userId, organizationId: sprint.organizationId, description: `deleted sprint "${sprint.name}"` });
+  return result;
 }
 
 export async function addSprintTask(sprintId: string, userId: string, dto: SprintTaskDTO) {
@@ -85,6 +121,7 @@ export async function addSprintTask(sprintId: string, userId: string, dto: Sprin
   if (!sprint) throw new Error('Sprint not found');
 
   await requireNonGuest(userId, sprint.organizationId);
+  if (sprint.status === 'COMPLETED') throw new HttpError('This sprint is completed; its tasks can no longer change', 400);
 
   const task = await requireTaskWrite(userId, dto.taskId);
   if (task.organizationId !== sprint.organizationId) {
@@ -103,6 +140,7 @@ export async function removeSprintTask(sprintId: string, userId: string, taskId:
   if (!sprint) throw new Error('Sprint not found');
 
   await requireNonGuest(userId, sprint.organizationId);
+  if (sprint.status === 'COMPLETED') throw new HttpError('This sprint is completed; its tasks can no longer change', 400);
 
   return sprintModel.removeSprintTask(sprintId, taskId);
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { taskKey } from '@/lib/task-key';
 import Link from 'next/link';
 import { X, Plus, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,9 +10,10 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCreateTaskMutation, useGetProjectTasksQuery, useUpdateTaskMutation } from '@/store/api';
 import type { Task } from '@/types/task';
-import { STATUS_DOT } from '@/lib/task-styles';
+import { STATUS_DOT, STATUS_LABELS } from '@/lib/task-styles';
 
 const NONE = '__none__';
+const slugOf = (t: Task) => t.project?.space?.organization?.slug;
 const fail = (e: any, msg: string) => toast.error(e?.data?.message || e?.message || msg);
 
 /** Tasks that may sit under a parent: no parent of their own and no children. */
@@ -25,7 +27,7 @@ export function ParentField({ task, readOnly }: { task: Task; readOnly?: boolean
 
   const link = task.parent ? (
     <Link href={`/projects/${task.parent.projectId}/tasks/${task.parent.id}`} className="text-sm text-primary hover:underline truncate block">
-      #{task.parent.taskNumber} {task.parent.title}
+      {taskKey(task.parent, slugOf(task))} {task.parent.title}
     </Link>
   ) : <span className="text-sm text-muted-foreground">None</span>;
 
@@ -46,16 +48,16 @@ export function ParentField({ task, readOnly }: { task: Task; readOnly?: boolean
       >
         <SelectTrigger className="h-8 border-0 shadow-none bg-transparent hover:bg-secondary/50 px-2" aria-label="Parent">
           <SelectValue placeholder="None">
-            {task.parent ? `#${task.parent.taskNumber} ${task.parent.title}` : undefined}
+            {task.parent ? `${taskKey(task.parent, slugOf(task))} ${task.parent.title}` : undefined}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE}>None</SelectItem>
           {/* Keep the current parent selectable even if it lives in another project. */}
           {task.parent && !options.some((o) => o.id === task.parent!.id) && (
-            <SelectItem value={task.parent.id}>#{task.parent.taskNumber} {task.parent.title}</SelectItem>
+            <SelectItem value={task.parent.id}>{taskKey(task.parent, slugOf(task))} {task.parent.title}</SelectItem>
           )}
-          {options.map((t) => <SelectItem key={t.id} value={t.id}>#{t.taskNumber} {t.title}</SelectItem>)}
+          {options.map((t) => <SelectItem key={t.id} value={t.id}>{taskKey(t)} {t.title}</SelectItem>)}
         </SelectContent>
       </Select>
       {task.parent && <div className="px-2">{link}</div>}
@@ -106,9 +108,9 @@ export function ChildItems({ task, readOnly }: { task: Task; readOnly?: boolean 
           {children.map((c) => (
             <li key={c.id} className="flex items-center gap-2 py-1.5 text-sm">
               <span className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[c.status] ?? 'bg-gray-400'}`} title={c.status} />
-              <span className="text-xs text-muted-foreground shrink-0">#{c.taskNumber}</span>
+              <span className="text-xs text-muted-foreground shrink-0">{taskKey(c, slugOf(task))}</span>
               <Link href={`/projects/${c.projectId}/tasks/${c.id}`} className="flex-1 min-w-0 truncate hover:underline">{c.title}</Link>
-              <span className="text-xs text-muted-foreground shrink-0 hidden sm:inline">{c.status.replace(/_/g, ' ').toLowerCase()}</span>
+              <span className="text-xs text-muted-foreground shrink-0 hidden sm:inline">{STATUS_LABELS[c.status] ?? c.status}</span>
               {!readOnly && (
                 <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label={`Remove ${c.title} from this item`} disabled={busyId === c.id} onClick={() => setParent(c.id, null)}>
                   {busyId === c.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />}
@@ -141,7 +143,7 @@ export function ChildItems({ task, readOnly }: { task: Task; readOnly?: boolean 
             <Select value="" onValueChange={(v) => setParent(v, task.id)}>
               <SelectTrigger className="h-8 sm:w-56" aria-label="Add an existing item as a child"><SelectValue placeholder="Add existing…" /></SelectTrigger>
               <SelectContent>
-                {candidates.map((t) => <SelectItem key={t.id} value={t.id}>#{t.taskNumber} {t.title}</SelectItem>)}
+                {candidates.map((t) => <SelectItem key={t.id} value={t.id}>{taskKey(t)} {t.title}</SelectItem>)}
               </SelectContent>
             </Select>
           )}

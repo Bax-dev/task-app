@@ -1,3 +1,4 @@
+import { logAudit } from '@/lib/audit';
 import { requireOrgMembership, requireOrgAdmin, assertIssueTypeInOrg } from '@/lib/guards/org-guard';
 import { HttpError } from '@/lib/api-response';
 import { prisma } from '@/lib/db/client';
@@ -8,12 +9,14 @@ export async function createWorkflow(userId: string, dto: CreateWorkflowDTO) {
   await requireOrgAdmin(userId, dto.organizationId);
   await assertIssueTypeInOrg(dto.issueTypeId, dto.organizationId);
 
-  return workflowModel.createWorkflow({
+  const result = await workflowModel.createWorkflow({
     name: dto.name,
     description: dto.description,
     issueTypeId: dto.issueTypeId,
     organizationId: dto.organizationId,
   });
+  logAudit({ userId, organizationId: dto.organizationId, description: `created workflow "${result.name}"` });
+  return result;
 }
 
 export async function readWorkflow(workflowId: string, userId: string) {
@@ -42,7 +45,9 @@ export async function removeWorkflow(workflowId: string, userId: string) {
   if (!workflow) throw new Error('Workflow not found');
 
   await requireOrgAdmin(userId, workflow.organization.id);
-  return workflowModel.deleteWorkflow(workflowId);
+  const result = await workflowModel.deleteWorkflow(workflowId);
+  logAudit({ userId, organizationId: workflow.organization.id, description: `deleted workflow "${workflow.name}"` });
+  return result;
 }
 
 export async function createStep(workflowId: string, userId: string, dto: CreateWorkflowStepDTO) {

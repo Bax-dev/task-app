@@ -98,7 +98,9 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 ) => {
   let result = await rawBaseQuery(args, api, extraOptions);
 
-  if (result.error && result.error.status === 401) {
+  // The server says there's no session and nothing to refresh: just signed out, no refresh/logout round trip.
+  const noSession = (result.error?.data as { code?: string } | undefined)?.code === 'NO_SESSION';
+  if (result.error && result.error.status === 401 && !noSession) {
     const url = typeof args === 'string' ? args : args.url;
     // Login/register failures are expected credential errors. Refresh must also
     // be excluded to prevent a recursive refresh loop. `/auth/me` is deliberately
@@ -270,6 +272,10 @@ export const apiSlice = createApi({
     getOrganization: builder.query<Organization, string>({
       query: (id) => `/organizations/${id}`,
       providesTags: (_, __, id) => [{ type: 'Organizations', id }],
+    }),
+    updateOrganization: builder.mutation<Organization, { id: string; name: string }>({
+      query: ({ id, ...body }) => ({ url: `/organizations/${id}`, method: 'PATCH', body }),
+      invalidatesTags: (_, __, { id }) => [{ type: 'Organizations', id }, { type: 'Organizations', id: 'LIST' }],
     }),
     createOrganization: builder.mutation<Organization, { name: string; slug: string }>({
       query: (body) => ({ url: '/organizations', method: 'POST', body }),
@@ -724,6 +730,18 @@ export const apiSlice = createApi({
       query: ({ id, ...body }) => ({ url: `/boards/${id}`, method: 'PATCH', body }),
       invalidatesTags: (_, __, { id }) => [{ type: 'Boards', id }],
     }),
+    createBoardColumn: builder.mutation<BoardColumn, { boardId: string; name: string; position: number; wipLimit?: number }>({
+      query: ({ boardId, ...body }) => ({ url: `/boards/${boardId}/columns`, method: 'POST', body }),
+      invalidatesTags: ['Boards'],
+    }),
+    updateBoardColumn: builder.mutation<BoardColumn, { columnId: string; name?: string; position?: number; wipLimit?: number | null }>({
+      query: ({ columnId, ...body }) => ({ url: `/boards/columns/${columnId}`, method: 'PATCH', body }),
+      invalidatesTags: ['Boards'],
+    }),
+    deleteBoardColumn: builder.mutation<void, string>({
+      query: (columnId) => ({ url: `/boards/columns/${columnId}`, method: 'DELETE' }),
+      invalidatesTags: ['Boards'],
+    }),
     deleteBoard: builder.mutation<void, string>({
       query: (id) => ({ url: `/boards/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Boards'],
@@ -1083,6 +1101,7 @@ export const {
   // Organizations
   useGetOrganizationsQuery,
   useGetOrganizationQuery,
+  useUpdateOrganizationMutation,
   useCreateOrganizationMutation,
   useDeleteOrganizationMutation,
   // Members
@@ -1143,6 +1162,9 @@ export const {
   useCreateBoardMutation,
   useUpdateBoardMutation,
   useDeleteBoardMutation,
+  useCreateBoardColumnMutation,
+  useUpdateBoardColumnMutation,
+  useDeleteBoardColumnMutation,
   // Labels
   useGetOrgLabelsQuery,
   useCreateLabelMutation,

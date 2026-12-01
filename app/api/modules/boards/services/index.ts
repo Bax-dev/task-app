@@ -1,3 +1,4 @@
+import { logAudit } from '@/lib/audit';
 import { requireOrgAdmin } from '@/lib/guards/org-guard';
 import { requireProjectAccess, requireProjectWrite } from '@/lib/guards/space-guard';
 import * as boardModel from '../models';
@@ -10,15 +11,17 @@ const DEFAULT_COLUMNS = [
 ];
 
 export async function createBoard(userId: string, dto: CreateBoardDTO) {
-  await requireProjectWrite(userId, dto.projectId);
+  const { organizationId } = await requireProjectWrite(userId, dto.projectId);
 
-  return boardModel.createBoard({
+  const result = await boardModel.createBoard({
     name: dto.name,
     description: dto.description,
     projectId: dto.projectId,
     createdById: userId,
     columns: dto.columns ?? DEFAULT_COLUMNS,
   });
+  logAudit({ userId, organizationId, description: `created board "${result.name}"` });
+  return result;
 }
 
 export async function readBoard(boardId: string, userId: string) {
@@ -49,7 +52,9 @@ export async function removeBoard(boardId: string, userId: string) {
   const { organizationId } = await requireProjectWrite(userId, board.projectId);
   if (board.createdById !== userId) await requireOrgAdmin(userId, organizationId);
 
-  return boardModel.deleteBoard(boardId);
+  const result = await boardModel.deleteBoard(boardId);
+  logAudit({ userId, organizationId: organizationId, description: `deleted board "${board.name}"` });
+  return result;
 }
 
 export async function createColumn(boardId: string, userId: string, dto: CreateBoardColumnDTO) {

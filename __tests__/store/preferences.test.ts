@@ -6,7 +6,7 @@ const fresh = () => reducer(undefined, { type: '@@init' });
 
 describe('account preferences (no browser storage)', () => {
   it('starts from defaults, not from anything stored in the browser', () => {
-    expect(fresh()).toMatchObject({ colorMode: 'system', sidebarCollapsed: false, taskPrefs: {}, aiChat: [] });
+    expect(fresh()).toMatchObject({ colorMode: 'light', sidebarCollapsed: false, taskPrefs: {}, aiChat: [] });
   });
 
   it('keeps only the last 40 AI chat messages', () => {

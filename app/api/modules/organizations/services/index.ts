@@ -1,3 +1,4 @@
+import { logAudit } from '@/lib/audit';
 import { requireOrgAdmin } from '@/lib/guards/org-guard';
 import * as orgModel from '../models';
 import { CreateOrgDTO, UpdateOrgDTO } from '../types';
@@ -9,11 +10,13 @@ export async function createOrganization(userId: string, dto: CreateOrgDTO) {
     throw new Error('An organization with this slug already exists');
   }
 
-  return orgModel.createOrganization({
+  const result = await orgModel.createOrganization({
     name: dto.name,
     slug: dto.slug,
     createdById: userId,
   });
+  logAudit({ userId, organizationId: result.id, description: `created organization "${result.name}"` });
+  return result;
 }
 
 export async function getOrganization(orgId: string, userId: string) {

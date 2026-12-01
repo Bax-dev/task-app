@@ -1,4 +1,5 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { REFRESH_COOKIE_NAME } from '@/lib/auth/constants';
 import { successResponse, errorResponse, unauthorizedResponse, rateLimitResponse, exceptionResponse } from '@/lib/api-response';
 import { setSessionCookie, deleteSessionCookie } from '@/lib/auth/session';
 import { setRefreshTokenCookie, getRefreshTokenFromCookie, deleteRefreshTokenCookie, revokeAllRefreshTokens, signRefreshToken } from '@/lib/auth/refresh-token';
@@ -228,7 +229,13 @@ export async function handleGoogleAuth(request: NextRequest) {
 export async function handleGetMe(request: NextRequest) {
   try {
     const session = await authenticateRequest(request);
-    if (!session) return unauthorizedResponse();
+    if (!session) {
+      // No session and nothing to refresh: say so, so the browser skips the refresh + logout round trip.
+      if (!request.cookies.get(REFRESH_COOKIE_NAME)?.value) {
+        return NextResponse.json({ success: false, error: 'Not signed in', code: 'NO_SESSION' }, { status: 401 });
+      }
+      return unauthorizedResponse();
+    }
 
     const user = await authService.getMe(session.userId);
     return successResponse(user);

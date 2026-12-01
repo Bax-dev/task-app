@@ -12,9 +12,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Plus, Users, FolderOpen, Mail, Layout } from 'lucide-react';
+import { Plus, Users, FolderOpen, Mail, Layout, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import { useGetOrganizationQuery, useGetOrgSpacesQuery, useGetOrgMembersQuery, useCreateSpaceMutation } from '@/store/api';
+import { useGetOrganizationQuery, useGetOrgSpacesQuery, useGetOrgMembersQuery, useCreateSpaceMutation, useUpdateOrganizationMutation } from '@/store/api';
 import { useAuth } from '@/hooks/use-auth';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -56,6 +56,19 @@ export default function OrgDetailPage({
 
   const currentUserRole = members.find((m: any) => m.id === currentUser?.id)?.role;
   const isAdmin = currentUserRole === 'ADMIN';
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [updateOrganization, { isLoading: isRenaming }] = useUpdateOrganizationMutation();
+  const saveName = async () => {
+    const name = renaming?.trim() ?? '';
+    if (name.length < 2) return toast.error('Name must be at least 2 characters');
+    try {
+      await updateOrganization({ id, name }).unwrap();
+      toast.success('Organization renamed');
+      setRenaming(null);
+    } catch (e: any) {
+      toast.error(e?.data?.message || e?.data?.error || 'Could not rename the organization');
+    }
+  };
   const isGuest = currentUserRole === 'GUEST';
 
   if (isLoading) {
@@ -73,7 +86,30 @@ export default function OrgDetailPage({
     <div className="p-4 sm:p-6 md:p-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{org.name}</h1>
+          {renaming !== null ? (
+            <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
+              <Input
+                aria-label="Organization name"
+                value={renaming}
+                onChange={(e) => setRenaming(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setRenaming(null); }}
+                maxLength={100}
+                autoFocus
+                className="h-9 text-lg font-semibold w-64"
+              />
+              <Button type="submit" size="sm" disabled={isRenaming}>Save</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>Cancel</Button>
+            </form>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{org.name}</h1>
+              {isAdmin && (
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Rename organization" onClick={() => setRenaming(org.name)}>
+                  <Pencil className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
+          )}
           <p className="text-muted-foreground mt-1 sm:mt-2 text-sm sm:text-base">Manage spaces, projects, and team members</p>
         </div>
         <div className="flex gap-2">

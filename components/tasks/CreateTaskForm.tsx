@@ -371,9 +371,14 @@ export default function CreateTaskForm({ projectId: fixedProjectId, projects = [
                 value={assignSearch}
                 onChange={(e) => handleAssignInput(e.target.value)}
                 onFocus={() => { if (assignSearch.length > 0) setShowAssignDropdown(true); }}
+                onKeyDown={(e) => {
+                  // Escape closes the member list only, not the whole create dialog (and its typed fields).
+                  if (e.key === 'Escape' && showAssignDropdown) { e.stopPropagation(); e.preventDefault(); setShowAssignDropdown(false); }
+                }}
                 placeholder="Type @name or @all..."
                 className="pl-9"
                 aria-label="Assign members"
+                aria-expanded={showAssignDropdown}
               />
               {showAssignDropdown && (
                 <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded shadow-lg z-50 max-h-48 overflow-auto">

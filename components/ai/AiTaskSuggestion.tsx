@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
@@ -31,8 +32,9 @@ export default function AiTaskSuggestion({
     try {
       const result = await suggestTask({ prompt: prompt.trim(), projectId }).unwrap();
       setSuggestion(result);
-    } catch {
+    } catch (error: any) {
       setSuggestion(null);
+      toast.error(error?.data?.message || error?.data?.error || 'Could not get a suggestion right now. Try again later.');
     }
   };
 
