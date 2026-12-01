@@ -55,6 +55,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { toast } from 'sonner';
 import type { Member } from '@/types/organization';
 import AiSummary from '@/components/ai/AiSummary';
+import { PRIORITY_DOT, PRIORITY_LABELS } from '@/lib/task-styles';
 
 export default function ProjectPage({
   params,
@@ -413,10 +414,9 @@ function NewTaskModal({
           <Select value={priority} onValueChange={setPriority}>
             <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="LOW"><span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-500" /> Low</span></SelectItem>
-              <SelectItem value="MEDIUM"><span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-amber-500" /> Medium</span></SelectItem>
-              <SelectItem value="HIGH"><span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-orange-500" /> High</span></SelectItem>
-              <SelectItem value="URGENT"><span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-red-500" /> Urgent</span></SelectItem>
+              {Object.entries(PRIORITY_LABELS).map(([v, l]) => (
+                <SelectItem key={v} value={v}><span className="flex items-center gap-2"><span className={`w-2 h-2 rounded-full ${PRIORITY_DOT[v]}`} /> {l}</span></SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

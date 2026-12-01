@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   Bell,
-  ChevronRight,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -29,29 +28,7 @@ import { useGetMeQuery, useGetUnreadCountQuery, useLogoutMutation, apiSlice } fr
 import { useAppDispatch } from '@/store/hooks';
 import ThemeToggle from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
-
-const BREADCRUMB_LABELS: Record<string, string> = {
-  dashboard: 'Dashboard',
-  organizations: 'Organizations',
-  projects: 'Projects',
-  tasks: 'Tasks',
-  calendar: 'Calendar',
-  notes: 'Notes',
-  reports: 'Reports',
-  favorites: 'Quick Access',
-  team: 'Team',
-  settings: 'Settings',
-  notifications: 'Notifications',
-  'activity-logs': 'Audit Logs',
-  spaces: 'Spaces',
-  boards: 'Boards',
-  sprints: 'Sprints',
-  labels: 'Labels',
-  workflows: 'Workflows',
-  automations: 'Automations',
-  dashboards: 'Dashboards',
-  'saved-filters': 'Saved Filters',
-};
+import { BrandMark } from '@/components/landing/BrandLogo';
 
 export default function Navbar({
   onMenuToggle,
@@ -67,7 +44,6 @@ export default function Navbar({
   onAiClick?: () => void;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const dispatch = useAppDispatch();
 
   const { data: user } = useGetMeQuery();
@@ -85,23 +61,6 @@ export default function Navbar({
         .slice(0, 2)
     : user?.email?.[0]?.toUpperCase() || 'U';
 
-  const segments = pathname.split('/').filter(Boolean);
-  const breadcrumbs = segments
-    .map((segment, index) => ({
-      label: BREADCRUMB_LABELS[segment] || (segment.length > 12 ? `${segment.slice(0, 8)}...` : segment),
-      href: '/' + segments.slice(0, index + 1).join('/'),
-      isLast: index === segments.length - 1,
-    }))
-    .slice(0, 3);
-
-  const pageTitle = breadcrumbs[breadcrumbs.length - 1]?.label || 'Dashboard';
-  const primaryAction =
-    pageTitle === 'Tasks'
-      ? { label: 'New Task', href: '/tasks' }
-      : pageTitle === 'Projects'
-        ? { label: 'View Projects', href: '/projects' }
-        : null;
-
   async function handleLogout() {
     try {
       await logout().unwrap();
@@ -114,62 +73,51 @@ export default function Navbar({
   }
 
   return (
-    <nav className="flex min-h-16 items-center gap-3 border-b border-border bg-card/90 px-3 sm:px-4 backdrop-blur-sm">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-2 sm:px-3">
       {onMenuToggle && (
-        <button onClick={onMenuToggle} aria-label="Open navigation menu" className="rounded-md p-2 text-muted-foreground md:hidden">
+        <button onClick={onMenuToggle} aria-label="Open navigation menu" className="rounded p-2 text-muted-foreground hover:bg-muted md:hidden">
           <Menu className="h-5 w-5" />
         </button>
       )}
       {onDesktopToggle && (
         <button
           onClick={onDesktopToggle}
-          className="hidden md:inline-flex rounded-md p-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
+          className="hidden md:inline-flex rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          {sidebarCollapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <PanelLeftClose className="h-[18px] w-[18px]" />}
         </button>
       )}
 
-      <div className="min-w-0 flex-1">
-        <div className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
-          {breadcrumbs.map((crumb, index) => (
-            <span key={crumb.href} className="flex min-w-0 items-center gap-1">
-              {index > 0 && <ChevronRight className="h-3 w-3 shrink-0 opacity-60" />}
-              {crumb.isLast ? (
-                <span className="truncate font-semibold text-foreground">{crumb.label}</span>
-              ) : (
-                <Link href={crumb.href} className="truncate hover:text-foreground">
-                  {crumb.label}
-                </Link>
-              )}
-            </span>
-          ))}
-        </div>
-      </div>
+      <Link href="/dashboard" className="flex items-center gap-2 rounded px-1.5 py-1 hover:bg-muted shrink-0" aria-label="TaskFlow home">
+        <BrandMark className="h-6 w-6" />
+        <span className="hidden sm:inline text-base font-semibold text-brand-navy">TaskFlow</span>
+      </Link>
 
-      {primaryAction && (
-        <Link href={primaryAction.href} className="hidden lg:block">
-          <Button variant="outline" size="sm" className="gap-2">
-            <Plus className="h-3.5 w-3.5" />
-            {primaryAction.label}
-          </Button>
-        </Link>
-      )}
-
-      <div className="flex items-center gap-1">
+      {/* Centered search + Create, Jira-style */}
+      <div className="flex flex-1 items-center justify-center gap-2 min-w-0 px-2">
         <button
           onClick={onSearchClick}
-          className="hidden h-9 items-center gap-2 rounded-xl border border-border px-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:flex"
+          className="flex h-8 w-full max-w-xl items-center gap-2 rounded border border-input bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted"
+          aria-label="Search (Ctrl+K)"
         >
-          <Search className="h-4 w-4" aria-hidden="true" />
-          Search or jump
-          <kbd className="rounded border border-border px-1.5 py-0.5 text-[10px] font-mono">Ctrl+K</kbd>
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">Search</span>
+          <kbd className="ml-auto hidden rounded border border-border px-1.5 py-0.5 text-[10px] font-mono sm:inline">Ctrl+K</kbd>
         </button>
+        <Button asChild size="sm" className="h-8 gap-1.5 px-3 font-semibold shrink-0">
+          <Link href="/tasks?create=1">
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Create</span>
+          </Link>
+        </Button>
+      </div>
 
+      <div className="flex items-center gap-0.5">
         <button
           onClick={onAiClick}
-          className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+          className="rounded p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           title="TaskFlow AI"
           aria-label="Open TaskFlow AI assistant"
         >
@@ -181,7 +129,7 @@ export default function Navbar({
         <Link
           href="/notifications"
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-          className="relative rounded-xl p-2 text-muted-foreground"
+          className="relative rounded p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Bell className="h-[18px] w-[18px]" />
           {unreadCount > 0 && (
@@ -194,8 +142,8 @@ export default function Navbar({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button aria-label={`Account menu for ${displayName}`} className="flex items-center gap-2 rounded-xl p-1.5">
-              <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary/15">
+            <button aria-label={`Account menu for ${displayName}`} className="flex items-center gap-2 rounded-full p-1 hover:bg-muted">
+              <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground">
                 {user?.avatar ? (
                   <Image
                     src={user.avatar}
@@ -205,12 +153,9 @@ export default function Navbar({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="text-[10px] font-semibold text-primary">{initials}</span>
+                  <span className="text-[11px] font-semibold">{initials}</span>
                 )}
               </div>
-              <span className="hidden max-w-[120px] truncate text-sm text-foreground md:inline">
-                {displayName}
-              </span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
@@ -256,6 +201,6 @@ export default function Navbar({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-    </nav>
+    </header>
   );
 }

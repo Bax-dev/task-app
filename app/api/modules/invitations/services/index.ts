@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { InvitationStatus, Role } from '@prisma/client';
 import { prisma } from '@/lib/db/client';
 import { sendEmail, buildInviteEmail } from '@/lib/email';
@@ -29,7 +29,7 @@ export async function createInvitation(invitedById: string, dto: CreateInvitatio
     }
   }
 
-  const token = uuidv4();
+  const token = randomUUID();
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + INVITE_EXPIRY_DAYS);
 

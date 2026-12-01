@@ -1,0 +1,32 @@
+feature,area,priority,original,clone,notes
+List dashboards with search,dashboards,must,yes,yes,
+Create dashboard,dashboards,must,yes,yes,new dashboards start with the default gadget set
+Rename and delete dashboard,dashboards,must,yes,yes,
+Star dashboard (starred sorted first),dashboards,should,yes,yes,stored in layout.starred; dashboards are owner-only so it is per user
+Copy dashboard,dashboards,should,yes,yes,
+Edit mode with add-gadget catalog,dashboards,must,yes,yes,
+Layout: 1 / 2 / 3 columns,dashboards,must,yes,yes,
+Move gadgets between and within columns,dashboards,must,yes,partial,menu actions (keyboard friendly); no drag and drop
+Configure gadget in place (title + options),gadgets,must,yes,yes,
+Minimize and remove gadget,gadgets,should,yes,yes,
+Assigned to Me gadget,gadgets,must,yes,yes,
+Filter Results gadget (saved filter),gadgets,must,yes,yes,
+Pie Chart gadget by field,gadgets,must,yes,yes,status priority assignee project work type
+Issue Statistics gadget,gadgets,should,yes,yes,
+Two-Dimensional Filter Statistics gadget,gadgets,should,yes,yes,
+Created vs Resolved chart,gadgets,should,yes,partial,no resolvedAt column: shows created per day and how many of those are now done
+Activity Stream gadget,gadgets,should,yes,yes,uses org activity logs
+Overdue work gadget,gadgets,could,no,yes,added
+Share dashboard with groups/projects/viewers/editors,sharing,should,yes,no,needs schema change (dashboard is owner-only today)
+Auto-refresh gadget interval,gadgets,could,yes,no,data already live via SSE refetch
+Sprint burndown / sprint health gadget,gadgets,could,yes,no,
+Third-party gadget marketplace,gadgets,could,yes,skip,their partner ecosystem is not part of the product
+Parent/child work items (epic > child),hierarchy,must,yes,yes,two levels; same org; space access checked on the parent
+Set or clear parent from the work item,hierarchy,must,yes,yes,sidebar Parent field
+Child list with done progress on the parent,hierarchy,must,yes,yes,
+Create child from the parent,hierarchy,should,yes,yes,
+Add existing item as child,hierarchy,should,yes,yes,picker shows same-project items only; API allows any project in the org
+Epic colour / epic name badge on boards,hierarchy,could,yes,no,
+Timeline / roadmap of epics,planning,should,yes,no,next
+JQL-style advanced search,search,should,yes,no,next
+Time tracking (estimate and logged work),time,should,yes,no,next

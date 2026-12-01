@@ -8,6 +8,7 @@ import { useAppDispatch } from '@/store/hooks';
 import { toast } from 'sonner';
 import ThemeToggle from '@/components/ThemeToggle';
 import MobileNav from './MobileNav';
+import BrandLogo from './BrandLogo';
 
 export default function LandingNav() {
   const router = useRouter();
@@ -27,29 +28,19 @@ export default function LandingNav() {
     router.push('/login');
   };
 
+  const link = 'px-3 py-2 rounded text-sm font-medium text-brand-navy hover:bg-brand-tint hover:text-primary transition-colors';
+
   return (
-    <nav className="border-b border-border bg-background/80 backdrop-blur-md sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-8">
-          <Link href="/" className="text-2xl font-bold tracking-wide" style={{ fontFamily: 'var(--font-raleway)' }}>
-            <span className="text-foreground">Task</span><span className="text-primary">Flow</span>
-          </Link>
-          <div className="hidden md:flex items-center gap-6">
-            <a href="/#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              Features
-            </a>
-            <a href="/#how-it-works" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              How It Works
-            </a>
-            <a href="/#testimonials" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              Testimonials
-            </a>
-            <a href="/#pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              Pricing
-            </a>
-            <Link href="/user-manual" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              User Manual
-            </Link>
+    <nav className="brand-surface border-b border-border bg-background/95 backdrop-blur sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div className="flex items-center gap-6">
+          <BrandLogo />
+          <div className="hidden lg:flex items-center gap-1">
+            <a href="/#features" className={link}>Features</a>
+            <a href="/#use-cases" className={link}>Use cases</a>
+            <a href="/#pricing" className={link}>Pricing</a>
+            <Link href="/user-manual" className={link}>User Manual</Link>
+            <Link href="/faq" className={link}>FAQs</Link>
           </div>
         </div>
         <div className="flex items-center gap-4">
@@ -65,11 +56,11 @@ export default function LandingNav() {
             </>
           ) : (
             <>
-              <Link href="/login" className="hidden sm:inline text-foreground hover:text-primary transition-colors font-medium text-sm">
-                Log in
+              <Link href="/login" className={`hidden sm:inline-flex ${link}`}>
+                Sign in
               </Link>
               <Link href="/signup" className="hidden sm:inline-block">
-                <Button size="sm">Get Started Free</Button>
+                <Button size="sm" className="font-semibold">Get it free</Button>
               </Link>
             </>
           )}

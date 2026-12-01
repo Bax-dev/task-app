@@ -168,7 +168,15 @@ export async function forgotPassword(dto: ForgotPasswordDTO) {
   return { message: 'If an account exists with this email, an OTP has been sent.' };
 }
 
-export async function verifyOTP(email: string, otp: string, purpose: 'forgot-password' | 'verify-email') {
+export async function verifyOTP(email: string, otp: string, purpose: 'forgot-password' | 'verify-email', password?: string) {
+  // A re-signup can replace the password of an unverified account. Without this check, whoever
+  // re-registered last would own the account once the real inbox owner types the code.
+  if (purpose === 'verify-email') {
+    const pending = await authModel.findUserByEmail(email);
+    if (!password || !pending?.passwordHash || !(await verifyPassword(password, pending.passwordHash))) {
+      throw new Error('Invalid or expired OTP');
+    }
+  }
   const isValid = await verifyStoredOTP(purpose, email, otp);
   if (!isValid) {
     throw new Error('Invalid or expired OTP');

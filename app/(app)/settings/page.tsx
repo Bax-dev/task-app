@@ -29,7 +29,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/components/theme-provider';
 import { toast } from 'sonner';
 import { useUpdateProfileMutation, useGetMeQuery, useSendOverdueRemindersMutation } from '@/store/api';
 import { useAuth } from '@/hooks/use-auth';

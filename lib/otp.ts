@@ -106,22 +106,3 @@ export async function canResendOTP(purpose: string, email: string): Promise<bool
 
   return exists === 0;
 }
-
-/**
- * Get remaining TTL for an OTP
- */
-export async function getOTPTTL(purpose: string, email: string): Promise<number> {
-  const key = `otp:${purpose}:${email}`;
-  const ttl = await safeRedisCall(() => redis.ttl(key));
-  return ttl && ttl > 0 ? ttl : 0;
-}
-
-/**
- * Delete OTP
- */
-export async function deleteOTP(purpose: string, email: string): Promise<void> {
-  await safeRedisCall(() => redis.del(`otp:${purpose}:${email}`));
-  await safeRedisCall(() => redis.del(`otp-cooldown:${purpose}:${email}`));
-  memDel(`otp:${purpose}:${email}`);
-  memDel(`otp-cooldown:${purpose}:${email}`);
-}

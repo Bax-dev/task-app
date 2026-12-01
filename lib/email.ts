@@ -170,47 +170,6 @@ export function buildOTPEmail(otp: string, purpose: 'forgot-password' | 'verify-
   };
 }
 
-export function buildActivityUpdateEmail(
-  userName: string,
-  entries: { task: string; status: string; note?: string }[]
-): { subject: string; html: string } {
-  const rows = entries
-    .map(
-      (e) => `
-        <tr>
-          <td style="padding:10px 12px;border-bottom:1px solid ${EMAIL_COLORS.border};font-size:14px;color:${EMAIL_COLORS.text};">${e.task}</td>
-          <td style="padding:10px 12px;border-bottom:1px solid ${EMAIL_COLORS.border};">
-            <span style="display:inline-block;padding:3px 10px;background:${EMAIL_COLORS.brandSoft};border-radius:999px;font-size:12px;font-weight:600;color:${EMAIL_COLORS.brandDark};">${e.status}</span>
-          </td>
-          <td style="padding:10px 12px;border-bottom:1px solid ${EMAIL_COLORS.border};font-size:14px;color:${EMAIL_COLORS.textMuted};">${e.note || '—'}</td>
-        </tr>`
-    )
-    .join('');
-
-  const body = `
-    ${paragraph(`<strong>${userName}</strong> recorded the following activity:`)}
-    <table width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:16px 0;border:1px solid ${EMAIL_COLORS.border};border-radius:12px;overflow:hidden;">
-      <thead>
-        <tr style="background:${EMAIL_COLORS.canvas};">
-          <th align="left" style="padding:12px;border-bottom:1px solid ${EMAIL_COLORS.border};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:${EMAIL_COLORS.textMuted};">Task</th>
-          <th align="left" style="padding:12px;border-bottom:1px solid ${EMAIL_COLORS.border};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:${EMAIL_COLORS.textMuted};">Status</th>
-          <th align="left" style="padding:12px;border-bottom:1px solid ${EMAIL_COLORS.border};font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:${EMAIL_COLORS.textMuted};">Note</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
-
-  return {
-    subject: `Activity update from ${userName} — ${EMAIL_BRAND.name}`,
-    html: emailShell({
-      title: 'Activity Update',
-      preheader: `${userName} recorded ${entries.length} update${entries.length === 1 ? '' : 's'}.`,
-      body,
-    }),
-  };
-}
-
 export function buildTaskAssignedEmail(params: {
   assigneeName: string;
   taskTitle: string;

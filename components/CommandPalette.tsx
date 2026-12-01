@@ -63,9 +63,9 @@ export default function CommandPalette({ open, onOpenChange }: CommandPalettePro
       {
         id: 'new-task',
         label: 'Create task',
-        description: 'Jump to the task workspace and use quick add',
+        description: 'Open the new task form',
         icon: <Plus className="h-4 w-4" />,
-        action: () => navigate('/tasks'),
+        action: () => navigate('/tasks?create=1'),
         category: 'Quick Actions',
         keywords: ['new', 'task', 'create'],
       },

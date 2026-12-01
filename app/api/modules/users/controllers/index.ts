@@ -3,7 +3,7 @@ import { successResponse, errorResponse, unauthorizedResponse, forbiddenResponse
 import { authenticateRequest } from '@/lib/guards/auth-guard';
 import { requireOrgMembership, requireOrgAdmin } from '@/lib/guards/org-guard';
 import { validateBody } from '@/lib/guards/validate';
-import { updateUserSchema, addMemberSchema, updatePreferencesSchema } from '../types';
+import { updateUserSchema, updatePreferencesSchema } from '../types';
 import * as userService from '../services';
 
 export async function handleGetProfile(request: NextRequest) {
@@ -73,32 +73,6 @@ export async function handleGetOrgMembers(request: NextRequest, organizationId: 
   } catch (error: any) {
     if (error.message === 'Not a member of this organization') {
       return errorResponse(error.message, 403);
-    }
-    return exceptionResponse(error);
-  }
-}
-
-export async function handleAddMember(request: NextRequest, organizationId?: string) {
-  try {
-    const session = await authenticateRequest(request);
-    if (!session) return unauthorizedResponse();
-
-    const body = await request.json();
-    if (organizationId) body.organizationId = organizationId;
-    const validation = validateBody(addMemberSchema, body);
-    if (!validation.success) return errorResponse(validation.error);
-
-    await requireOrgAdmin(session.userId, validation.data.organizationId);
-
-    const result = await userService.addMemberDirectly(validation.data);
-    return successResponse(result, 201);
-  } catch (error: any) {
-    if (error.message === 'Admin access required') return forbiddenResponse();
-    if (error.message === 'USER_NOT_FOUND') {
-      return errorResponse('No account found with this email. Send an invitation instead.', 404);
-    }
-    if (error.message === 'User is already a member of this organization') {
-      return errorResponse(error.message, 409);
     }
     return exceptionResponse(error);
   }

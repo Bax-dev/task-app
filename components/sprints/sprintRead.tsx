@@ -19,6 +19,7 @@ import {
   useGetUserTasksQuery,
 } from '@/store/api';
 import AiSummary from '@/components/ai/AiSummary';
+import { PRIORITY_BADGE, STATUS_BADGE } from '@/lib/task-styles';
 
 // ---------------------------------------------------------------------------
 // Constants & helpers
@@ -43,21 +44,6 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bgColor: str
     bgColor: 'bg-green-100 dark:bg-green-900/40',
     border: 'border-green-200 dark:border-green-800',
   },
-};
-
-const TASK_STATUS_STYLE: Record<string, string> = {
-  TODO: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  IN_PROGRESS: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
-  IN_REVIEW: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400',
-  DONE: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
-};
-
-const PRIORITY_STYLE: Record<string, string> = {
-  URGENT: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
-  HIGH: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400',
-  MEDIUM: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400',
-  LOW: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
-  NONE: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
 };
 
 const STATUS_ORDER = ['PLANNING', 'ACTIVE', 'COMPLETED'];
@@ -315,8 +301,8 @@ function SprintDetailView({
               filteredSprintTasks.map((st: any) => {
                 const task = st.task;
                 if (!task) return null;
-                const taskStatusStyle = TASK_STATUS_STYLE[task.status] ?? TASK_STATUS_STYLE.TODO;
-                const priorityStyle = PRIORITY_STYLE[task.priority] ?? PRIORITY_STYLE.NONE;
+                const taskStatusStyle = STATUS_BADGE[task.status] ?? STATUS_BADGE.TODO;
+                const priorityStyle = PRIORITY_BADGE[task.priority] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
                 return (
                   <div
                     key={st.id || task.id}
@@ -395,8 +381,8 @@ function SprintDetailView({
               </div>
             ) : (
               availableTasks.map((task: any) => {
-                const taskStatusStyle = TASK_STATUS_STYLE[task.status] ?? TASK_STATUS_STYLE.TODO;
-                const priorityStyle = PRIORITY_STYLE[task.priority] ?? PRIORITY_STYLE.NONE;
+                const taskStatusStyle = STATUS_BADGE[task.status] ?? STATUS_BADGE.TODO;
+                const priorityStyle = PRIORITY_BADGE[task.priority] ?? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
                 const points = storyPointsInput[task.id] ?? 1;
                 return (
                   <div

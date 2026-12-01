@@ -1,10 +1,11 @@
+import { SESSION_COOKIE_NAME } from '@/lib/auth/constants';
 import { timingSafeEqual } from 'crypto';
 import { NextRequest } from 'next/server';
 import { verifyToken, JWTPayload } from '@/lib/auth/jwt';
 
 export async function authenticateRequest(request: NextRequest): Promise<JWTPayload | null> {
   // Check cookie first
-  const cookieToken = request.cookies.get('session')?.value;
+  const cookieToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (cookieToken) {
     return verifyToken(cookieToken);
   }

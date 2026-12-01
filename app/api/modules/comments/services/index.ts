@@ -1,15 +1,18 @@
+import { fireAutomations } from '@/app/api/modules/automations/engine';
 import { requireOrgAdmin } from '@/lib/guards/org-guard';
 import { requireTaskAccess, requireTaskWrite } from '@/lib/guards/space-guard';
 import * as commentModel from '../models';
 import { CreateCommentDTO, UpdateCommentDTO } from '../types';
 
 export async function createComment(userId: string, dto: CreateCommentDTO) {
-  await requireTaskWrite(userId, dto.taskId);
-  return commentModel.createComment({
+  const { organizationId } = await requireTaskWrite(userId, dto.taskId);
+  const comment = await commentModel.createComment({
     content: dto.content,
     taskId: dto.taskId,
     createdById: userId,
   });
+  fireAutomations({ trigger: 'TASK_COMMENT_ADDED', organizationId, taskId: dto.taskId });
+  return comment;
 }
 
 export async function readComment(commentId: string, userId: string) {

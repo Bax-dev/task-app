@@ -55,14 +55,11 @@ export default function ForgotPasswordForm() {
         className="w-full"
         disabled={isLoading}
       >
-        {isLoading ? 'Sending...' : 'Send Verification Code'}
+        {isLoading ? 'Sending...' : 'Send reset code'}
       </Button>
 
-      <p className="text-center text-sm text-muted-foreground">
-        Remember your password?{' '}
-        <a href="/login" className="text-primary hover:underline font-medium">
-          Log in
-        </a>
+      <p className="text-center text-sm">
+        <a href="/login" className="text-primary hover:underline">Return to log in</a>
       </p>
     </form>
   );

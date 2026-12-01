@@ -9,6 +9,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   hydratePreferences,
+  resetPreferences,
   selectSyncablePreferences,
 } from '@/store/slices/preferencesSlice';
 
@@ -26,13 +27,14 @@ export default function PreferencesSync() {
   const hydratedUserIdRef = useRef<string | null>(null);
   const lastPushedRef = useRef<string | null>(null);
 
-  // Reset hydration state when the signed-in user changes (logout/login)
+  // Signed out: drop the previous user's settings (and AI chat) from memory, back to defaults.
   useEffect(() => {
-    if (!me) {
+    if (!me && hydratedUserIdRef.current) {
+      dispatch(resetPreferences());
       hydratedUserIdRef.current = null;
       lastPushedRef.current = null;
     }
-  }, [me]);
+  }, [me, dispatch]);
 
   // On first successful fetch for a given user:
   // - if server has prefs → hydrate local Redux to match

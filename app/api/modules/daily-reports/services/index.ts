@@ -164,11 +164,13 @@ export async function sendDailyReportReminders(now = new Date()) {
       if (lastSentLocal.isoDate === local.isoDate) continue;
     }
 
-    const members = await dailyReportModel.findNonGuestMembers(schedule.organizationId);
-    if (members.length === 0) {
-      await dailyReportModel.markReminderSent(schedule.id, now);
-      continue;
-    }
+    // Claim before sending: the send loop takes ~250ms per member, long enough for another run to start.
+    if (!(await dailyReportModel.claimReminder(schedule.id, schedule.lastReminderSentAt, now))) continue;
+
+    const submitted = await dailyReportModel.findSubmitterIds(schedule.organizationId, normalizeReportDate(local.isoDate));
+    const members = (await dailyReportModel.findNonGuestMembers(schedule.organizationId))
+      .filter((member) => !submitted.has(member.user.id));
+    if (members.length === 0) continue;
 
     await notifyDailyReportReminder({
       userIds: members.map((member) => member.user.id),
@@ -186,7 +188,6 @@ export async function sendDailyReportReminders(now = new Date()) {
       await delay(250);
     }
 
-    await dailyReportModel.markReminderSent(schedule.id, now);
     remindersSent += members.length;
   }
 

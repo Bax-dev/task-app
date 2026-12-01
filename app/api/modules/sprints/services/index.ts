@@ -1,6 +1,7 @@
 import { requireOrgMembership, requireOrgAdmin, requireNonGuest } from '@/lib/guards/org-guard';
 import { getAccessibleSpaceIds, requireTaskWrite } from '@/lib/guards/space-guard';
 import * as sprintModel from '../models';
+import { fireAutomations } from '@/app/api/modules/automations/engine';
 import { CreateSprintDTO, UpdateSprintDTO, SprintTaskDTO } from '../types';
 
 type WithSprintTasks = { sprintTasks: { task: { project: { spaceId: string } } }[] };
@@ -59,7 +60,11 @@ export async function editSprint(sprintId: string, userId: string, dto: UpdateSp
     updateData.endDate = dto.endDate ? new Date(dto.endDate) : null;
   }
 
-  return sprintModel.updateSprint(sprintId, updateData);
+  const updated = await sprintModel.updateSprint(sprintId, updateData);
+  if (dto.status && dto.status !== sprint.status && (dto.status === 'ACTIVE' || dto.status === 'COMPLETED')) {
+    fireAutomations({ trigger: dto.status === 'ACTIVE' ? 'SPRINT_STARTED' : 'SPRINT_COMPLETED', organizationId: sprint.organizationId, sprintId });
+  }
+  return updated;
 }
 
 export async function removeSprint(sprintId: string, userId: string) {

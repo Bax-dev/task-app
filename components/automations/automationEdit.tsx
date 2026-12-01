@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useUpdateAutomationMutation } from '@/store/api';
+import RuleSettings, { compact, isConfigComplete, type RuleConfig } from './RuleSettings';
 
 const TRIGGERS: Record<string, { label: string; icon: string; color: string }> = {
   TASK_CREATED: { label: 'Task Created', icon: '\u{1F4CB}', color: 'bg-green-500/10 text-green-700 border-green-500/20' },
@@ -50,6 +51,9 @@ interface AutomationEditProps {
     trigger: string;
     action: string;
     enabled: boolean;
+    organizationId: string;
+    actionConfig: unknown;
+    conditions: unknown;
   };
 }
 
@@ -63,6 +67,8 @@ export default function AutomationEdit({
   const [trigger, setTrigger] = useState(automation.trigger);
   const [action, setAction] = useState(automation.action);
   const [enabled, setEnabled] = useState(automation.enabled);
+  const [config, setConfig] = useState<RuleConfig>((automation.actionConfig as RuleConfig) ?? {});
+  const [conditions, setConditions] = useState<RuleConfig>((automation.conditions as RuleConfig) ?? {});
 
   const [updateAutomation, { isLoading: isUpdating }] = useUpdateAutomationMutation();
 
@@ -73,6 +79,8 @@ export default function AutomationEdit({
     setTrigger(automation.trigger);
     setAction(automation.action);
     setEnabled(automation.enabled);
+    setConfig((automation.actionConfig as RuleConfig) ?? {});
+    setConditions((automation.conditions as RuleConfig) ?? {});
   }, [automation]);
 
   const handleUpdate = async () => {
@@ -84,6 +92,8 @@ export default function AutomationEdit({
         trigger,
         action,
         enabled,
+        actionConfig: compact(config),
+        conditions: Object.keys(compact(conditions)).length ? compact(conditions) : null,
       }).unwrap();
       toast.success('Automation updated');
       onOpenChange(false);
@@ -147,7 +157,7 @@ export default function AutomationEdit({
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider w-12">
                 Then
               </span>
-              <Select value={action} onValueChange={setAction}>
+              <Select value={action} onValueChange={(v) => { setAction(v); setConfig({}); }}>
                 <SelectTrigger className="flex-1 h-8 text-xs rounded-full">
                   <SelectValue placeholder="Select action to perform..." />
                 </SelectTrigger>
@@ -161,6 +171,16 @@ export default function AutomationEdit({
                 </SelectContent>
               </Select>
             </div>
+            {action && (
+              <RuleSettings
+                orgId={automation.organizationId}
+                action={action}
+                config={config}
+                onConfigChange={setConfig}
+                conditions={conditions}
+                onConditionsChange={setConditions}
+              />
+            )}
           </div>
           <div className="border-t border-border" />
           <div className="px-5 py-3 flex items-center justify-between">
@@ -172,7 +192,7 @@ export default function AutomationEdit({
             </div>
             <Button
               type="submit"
-              disabled={isUpdating || !name.trim() || !trigger || !action}
+              disabled={isUpdating || !name.trim() || !trigger || !action || !isConfigComplete(action, config)}
               size="sm"
               className="gap-1.5 px-5"
             >

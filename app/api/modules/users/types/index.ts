@@ -12,12 +12,6 @@ export const updateUserSchema = z.object({
     .optional(),
 });
 
-export const addMemberSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  organizationId: z.string().uuid('Invalid organization ID'),
-  role: z.enum(['ADMIN', 'MEMBER', 'GUEST']).optional().default('MEMBER'),
-});
-
 const moduleCardSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().max(40),
@@ -40,11 +34,27 @@ export const updatePreferencesSchema = z
     customThemeColors: z.array(themeColorSchema).max(50).optional(),
     moduleCards: z.array(moduleCardSchema).max(50).optional(),
     dueSoonEnabled: z.boolean().optional(),
+    colorMode: z.enum(['light', 'dark', 'system']).optional(),
+    sidebarCollapsed: z.boolean().optional(),
+    // Last space/project picked in the task forms ('' = none yet).
+    taskPrefs: z
+      .object({
+        quickSpaceId: z.union([z.string().uuid(), z.literal('')]).optional(),
+        quickProjectId: z.union([z.string().uuid(), z.literal('')]).optional(),
+        createSpaceId: z.union([z.string().uuid(), z.literal('')]).optional(),
+        createProjectId: z.union([z.string().uuid(), z.literal('')]).optional(),
+      })
+      .strict()
+      .optional(),
+    // AI assistant history, capped so the preferences row stays small.
+    aiChat: z
+      .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) }).strict())
+      .max(40)
+      .optional(),
   })
   .strict();
 
 export type UpdateUserDTO = z.infer<typeof updateUserSchema>;
-export type AddMemberDTO = z.infer<typeof addMemberSchema>;
 export type UpdatePreferencesDTO = z.infer<typeof updatePreferencesSchema>;
 
 export interface UserResponse {

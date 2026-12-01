@@ -73,10 +73,13 @@ export async function addSpaceMember(spaceId: string, userId: string) {
   });
 }
 
-export async function removeSpaceMember(spaceId: string, userId: string) {
-  return prisma.spaceMember.delete({
-    where: { spaceId_userId: { spaceId, userId } },
-  });
+export async function removeSpaceMember(spaceId: string, userId: string, { dropAssignments = false } = {}) {
+  // Leaving a space also drops your assignments there, so reminders stop leaking its task titles.
+  const [removed] = await prisma.$transaction([
+    prisma.spaceMember.delete({ where: { spaceId_userId: { spaceId, userId } } }),
+    ...(dropAssignments ? [prisma.taskAssignment.deleteMany({ where: { userId, task: { project: { spaceId } } } })] : []),
+  ]);
+  return removed;
 }
 
 export async function updateSpace(id: string, data: {

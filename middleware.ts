@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { safeRedirect } from '@/lib/utils';
-import { REFRESH_MARKER_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/lib/auth/constants';
+import { isProtectedPath, REFRESH_MARKER_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/lib/auth/constants';
 
 // No fallback: a known default secret would let anyone forge a page-gate token.
 const SECRET = new TextEncoder().encode(process.env.JWT_SECRET ?? '');
 
-const protectedRoutes = ['/dashboard', '/organizations', '/projects', '/tasks', '/team', '/settings', '/spaces', '/notes', '/notifications', '/boards', '/labels', '/sprints', '/workflows', '/automations', '/integrations', '/saved-filters', '/dashboards', '/issue-types', '/custom-fields', '/reports', '/calendar', '/favorites', '/activity-logs'];
 const authRoutes = ['/login', '/signup', '/forgot-password'];
 
 export async function middleware(request: NextRequest) {
@@ -16,9 +15,7 @@ export async function middleware(request: NextRequest) {
   const hasRefreshSession = request.cookies.get(REFRESH_MARKER_COOKIE_NAME)?.value === '1';
   const pathname = request.nextUrl.pathname;
 
-  const isProtectedRoute = protectedRoutes.some((route) =>
-    pathname.startsWith(route)
-  );
+  const isProtectedRoute = isProtectedPath(pathname);
   const isAuthRoute = authRoutes.some((route) =>
     pathname.startsWith(route)
   );

@@ -9,14 +9,10 @@ import { Badge } from '@/components/ui/badge';
 import { Sparkles, Send, Loader2, Bot, User, Trash2 } from 'lucide-react';
 import { useAiChatMutation } from '@/store/api';
 import { useGetOrganizationsQuery } from '@/store/api';
+import { useAppDispatch, useAppSelector, useAppStore } from '@/store/hooks';
+import { selectAiChat, setAiChat, type AiChatMessage } from '@/store/slices/preferencesSlice';
 
-interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-const STORAGE_KEY = 'taskflow-ai-chat-history';
-const MAX_STORED_MESSAGES = 100;
+type ChatMessage = AiChatMessage;
 
 export default function AiAssistantPanel({
   open,
@@ -25,32 +21,18 @@ export default function AiAssistantPanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as ChatMessage[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  // History lives in the user's account preferences (last 40 messages), not the browser.
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const messages = useAppSelector(selectAiChat);
+  const setMessages = (next: ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])) =>
+    dispatch(setAiChat(typeof next === 'function' ? next(store.getState().preferences.aiChat) : next));
   const [input, setInput] = useState('');
   const [aiChat, { isLoading }] = useAiChatMutation();
   const { data: orgs } = useGetOrganizationsQuery();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const orgId = orgs?.[0]?.id;
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(messages.slice(-MAX_STORED_MESSAGES)),
-      );
-    } catch {
-      // storage full or disabled — ignore
-    }
-  }, [messages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -106,14 +88,7 @@ export default function AiAssistantPanel({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => {
-                  setMessages([]);
-                  try {
-                    window.localStorage.removeItem(STORAGE_KEY);
-                  } catch {
-                    // ignore
-                  }
-                }}
+                onClick={() => setMessages([])}
                 className="text-muted-foreground"
               >
                 <Trash2 className="w-3.5 h-3.5" />

@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useCreateDashboardMutation } from '@/store/api';
+import { defaultLayout } from '@/lib/dashboard-gadgets';
 
 interface DashboardCreateProps {
   open: boolean;
@@ -29,7 +30,7 @@ export default function DashboardCreate({
 
   const handleCreateDashboard = async () => {
     try {
-      await createDashboard({ name: dashboardName, organizationId }).unwrap();
+      await createDashboard({ name: dashboardName, organizationId, layout: defaultLayout() }).unwrap();
       toast.success('Dashboard created');
       onOpenChange(false);
       setDashboardName('');

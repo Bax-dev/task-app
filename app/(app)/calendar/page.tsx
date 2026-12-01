@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { isOverdue } from '@/lib/dashboard-gadgets';
 import Link from 'next/link';
 import {
   ChevronLeft,
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useGetUserTasksQuery } from '@/store/api';
+import { PRIORITY_BADGE } from '@/lib/task-styles';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = [
@@ -26,13 +28,6 @@ function getDaysInMonth(year: number, month: number) {
 function getFirstDayOfMonth(year: number, month: number) {
   return new Date(year, month, 1).getDay();
 }
-
-const priorityColors: Record<string, string> = {
-  URGENT: 'bg-red-500/10 text-red-600 border-red-200',
-  HIGH: 'bg-orange-500/10 text-orange-600 border-orange-200',
-  MEDIUM: 'bg-blue-500/10 text-blue-600 border-blue-200',
-  LOW: 'bg-muted text-muted-foreground border-border',
-};
 
 export default function CalendarPage() {
   const today = new Date();
@@ -100,10 +95,7 @@ export default function CalendarPage() {
     })
     .sort((a: any, b: any) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
 
-  const overdueTasks = tasks.filter((t: any) => {
-    if (!t.dueDate) return false;
-    return new Date(t.dueDate) < today && t.status !== 'DONE' && t.status !== 'CANCELLED';
-  });
+  const overdueTasks = tasks.filter((t: any) => isOverdue(t));
 
   return (
     <div className="p-4 sm:p-6 md:p-8">
@@ -225,7 +217,7 @@ export default function CalendarPage() {
                     <div className="p-2 rounded-md hover:bg-secondary/50 transition-colors">
                       <p className="text-sm font-medium text-foreground truncate">{task.title}</p>
                       <div className="flex items-center gap-2 mt-1">
-                        <Badge variant="outline" className={`text-[10px] ${priorityColors[task.priority] || ''}`}>
+                        <Badge variant="outline" className={`text-[10px] ${PRIORITY_BADGE[task.priority] || ''}`}>
                           {task.priority}
                         </Badge>
                         <span className="text-xs text-muted-foreground">

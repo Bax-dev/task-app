@@ -28,9 +28,8 @@ if (process.env.NODE_ENV !== 'production') globalForRedis.redis = redis;
  */
 export async function safeRedisCall<T>(fn: () => Promise<T>): Promise<T | null> {
   try {
-    if (redis.status !== 'ready') {
-      await redis.connect();
-    }
+    // Same rule as publishEvent: let lazyConnect handle the first connect; only revive a closed client.
+    if (redis.status === 'end') await redis.connect().catch(() => {});
     return await fn();
   } catch (error: any) {
     console.warn('[Redis] Command failed:', error.message);

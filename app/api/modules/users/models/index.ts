@@ -61,20 +61,6 @@ export async function findMembership(userId: string, organizationId: string) {
   });
 }
 
-export async function createMembership(data: { userId: string; organizationId: string; role: string }) {
-  return prisma.membership.create({
-    data: {
-      userId: data.userId,
-      organizationId: data.organizationId,
-      role: data.role as any,
-    },
-    include: {
-      user: { select: { id: true, name: true, email: true } },
-    },
-  });
-}
-
-/** Drops the membership and everything that grants access through it, atomically. */
 export async function removeMembership(userId: string, organizationId: string) {
   const inOrg = { space: { organizationId } };
   return prisma.$transaction([

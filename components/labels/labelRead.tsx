@@ -7,6 +7,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useGetUserTasksQuery } from '@/store/api';
+import { PRIORITY_BADGE, STATUS_BADGE } from '@/lib/task-styles';
 
 interface LabelReadProps {
   labels: any[];
@@ -64,25 +65,12 @@ export default function LabelRead({
     );
   }, [tasks, selectedLabelId, selectedLabel]);
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority?.toUpperCase()) {
-      case 'URGENT': return 'text-red-500';
-      case 'HIGH': return 'text-orange-500';
-      case 'MEDIUM': return 'text-yellow-500';
-      case 'LOW': return 'text-blue-500';
-      default: return 'text-muted-foreground';
-    }
-  };
+  // Text-only priority colour: the shared badge minus its background.
+  const getPriorityColor = (priority: string) =>
+    PRIORITY_BADGE[priority?.toUpperCase()]?.replace(/bg-\S+ /, '') ?? 'text-muted-foreground';
 
-  const getStatusColor = (status: string) => {
-    switch (status?.toUpperCase()) {
-      case 'DONE': case 'COMPLETED': return 'bg-green-500/10 text-green-600 border-green-500/20';
-      case 'IN_PROGRESS': case 'IN PROGRESS': return 'bg-blue-500/10 text-blue-600 border-blue-500/20';
-      case 'TODO': case 'OPEN': return 'bg-slate-500/10 text-slate-600 border-slate-500/20';
-      case 'REVIEW': case 'IN_REVIEW': return 'bg-purple-500/10 text-purple-600 border-purple-500/20';
-      default: return 'bg-muted text-muted-foreground border-border';
-    }
-  };
+  const getStatusColor = (status: string) =>
+    STATUS_BADGE[status?.toUpperCase()] ?? 'bg-muted text-muted-foreground border-border';
 
   if (isLoading) {
     return (

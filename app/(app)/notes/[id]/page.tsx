@@ -142,9 +142,11 @@ export default function NoteEditorPage({
       const { asBlob } = await import('html-docx-js-typescript');
       const html = getExportHtml();
       const blob = await asBlob(html) as Blob;
-      const { saveAs } = await import('file-saver');
       const filename = `${note?.title || 'note'}.docx`;
-      saveAs(blob, filename);
+      const url = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement('a'), { href: url, download: filename });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success(`Exported as ${filename}`);
     } catch {
       toast.error('Failed to export as Word');

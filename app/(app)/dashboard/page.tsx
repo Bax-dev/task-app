@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { isOverdue, isOpen } from '@/lib/dashboard-gadgets';
+import { PRIORITY_BADGE, STATUS_DOT } from '@/lib/task-styles';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -251,11 +253,8 @@ export default function DashboardPage() {
       else if (t.status === 'IN_PROGRESS') inProgress++;
       else if (t.status === 'CANCELLED') cancelled++;
       else todo++;
-      if (t.dueDate && t.status !== 'DONE' && t.status !== 'CANCELLED') {
-        const due = new Date(t.dueDate).getTime();
-        if (due < now) overdue++;
-        else if (due <= threeDays) dueSoon++;
-      }
+      if (isOverdue(t)) overdue++;
+      else if (isOpen(t) && t.dueDate && new Date(t.dueDate).getTime() <= threeDays) dueSoon++;
     }
     const totalMembers = (organizations as any[]).reduce((s, o) => s + (o._count?.memberships || 0), 0);
     const totalSpaces = (organizations as any[]).reduce((s, o) => s + (o._count?.spaces || 0), 0);
@@ -475,14 +474,14 @@ export default function DashboardPage() {
                   {recentTasks.map((task: any) => (
                     <Link key={task.id} href={`/projects/${task.projectId}/tasks/${task.id}`}>
                       <div className="group flex items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-secondary/40 transition-colors">
-                        <span className={`mt-1.5 h-2 w-2 rounded-full flex-shrink-0 ${statusDot(task.status)}`} />
+                        <span className={`mt-1.5 h-2 w-2 rounded-full flex-shrink-0 ${STATUS_DOT[task.status] || 'bg-slate-400'}`} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <p className="truncate text-sm font-medium text-foreground group-hover:text-primary">
                               {task.title}
                             </p>
                             {task.priority && task.priority !== 'MEDIUM' && (
-                              <span className={`rounded px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wider flex-shrink-0 ${priorityClass(task.priority)}`}>
+                              <span className={`rounded px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wider flex-shrink-0 ${PRIORITY_BADGE[task.priority] || 'bg-muted text-muted-foreground'}`}>
                                 {task.priority}
                               </span>
                             )}
@@ -709,20 +708,6 @@ function DashboardSkeleton() {
       </div>
     </div>
   );
-}
-
-function statusDot(status: string) {
-  if (status === 'DONE') return 'bg-green-500';
-  if (status === 'IN_PROGRESS') return 'bg-amber-500';
-  if (status === 'CANCELLED') return 'bg-zinc-400';
-  return 'bg-slate-400';
-}
-
-function priorityClass(priority: string) {
-  if (priority === 'URGENT') return 'bg-red-500/10 text-red-600';
-  if (priority === 'HIGH') return 'bg-orange-500/10 text-orange-600';
-  if (priority === 'LOW') return 'bg-blue-500/10 text-blue-600';
-  return 'bg-muted text-muted-foreground';
 }
 
 function getGreeting(): string {

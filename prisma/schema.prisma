@@ -349,8 +349,14 @@ model Task {
   issueType        IssueType?         @relation(fields: [issueTypeId], references: [id], onDelete: SetNull)
   subtasks         Subtask[]
   overdueReminders TaskOverdueReminder[]
+  // Epic hierarchy: two levels only (parent -> child), enforced in the task service.
+  parentId         String?            @db.Uuid
+  parent           Task?              @relation("TaskHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children         Task[]             @relation("TaskHierarchy")
 
   @@index([projectId])
+  @@index([parentId])
+  @@index([dueDate]) // overdue reminder sweep
   @@index([createdById])
   @@index([status])
   @@index([priority])

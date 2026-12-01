@@ -110,6 +110,10 @@ export async function GET(request: NextRequest) {
             send(`data: ${message}\n\n`);
           });
 
+          // Redis gave up reconnecting: close the stream so the browser's EventSource reconnects,
+          // instead of a heartbeat-only stream that never delivers another event.
+          subscriber.on('end', () => cleanup());
+
           // Heartbeat to keep connection alive
           heartbeatTimer = setInterval(() => {
             send(': heartbeat\n\n');

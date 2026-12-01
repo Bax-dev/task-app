@@ -52,4 +52,40 @@ describe('API access-token refresh', () => {
     expect(result).toMatchObject({ id: 'user-1', email: 'user@example.com' });
     expect(requests).toEqual(['/api/auth/me', '/api/auth/refresh', '/api/auth/me']);
   });
+
+  it('a signed-out visitor on a public page settles after one failed refresh instead of looping', async () => {
+    const requests: string[] = [];
+    const NativeRequest = Request;
+    class AbsoluteRequest extends NativeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init);
+      }
+    }
+    vi.stubGlobal('Request', AbsoluteRequest);
+    vi.stubGlobal('window', { location: { pathname: '/', href: 'http://localhost/' } });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL((input instanceof Request ? input : new Request(input)).url);
+      requests.push(url.pathname);
+      if (url.pathname === '/api/auth/logout') return Response.json({ success: true });
+      return Response.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }));
+
+    const store = configureStore({
+      reducer: { [apiSlice.reducerPath]: apiSlice.reducer },
+      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(apiSlice.middleware),
+    });
+    // Behave like the landing nav's useGetMeQuery: whenever the cache entry is wiped, subscribe again.
+    // (Capped so a regression fails the test instead of hanging it.)
+    let subs = 0;
+    const subscribe = () => { if (subs++ < 10) store.dispatch(apiSlice.endpoints.getMe.initiate()); };
+    store.subscribe(() => {
+      if (apiSlice.endpoints.getMe.select()(store.getState() as any).isUninitialized) subscribe();
+    });
+    subscribe();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    // Concurrent subscribers (desktop + mobile nav) share one refresh; the point is it stops there.
+    expect(requests.filter((r) => r === '/api/auth/refresh')).toHaveLength(1);
+    expect(requests.length).toBeLessThanOrEqual(5);
+  });
 });

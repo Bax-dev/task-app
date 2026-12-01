@@ -11,6 +11,7 @@ export const createTaskSchema = z.object({
   projectId: z.string().uuid('Invalid project ID'),
   assigneeIds: z.array(z.string().uuid()).optional(),
   issueTypeId: z.string().uuid().optional().nullable(),
+  parentId: z.string().uuid().optional().nullable(),
 });
 
 export const updateTaskSchema = z.object({
@@ -22,6 +23,7 @@ export const updateTaskSchema = z.object({
   dueDate: z.string().datetime().optional().nullable(),
   rejectionReason: z.string().max(2000).optional().nullable(),
   issueTypeId: z.string().uuid().optional().nullable(),
+  parentId: z.string().uuid().optional().nullable(),
 });
 
 export const assignTaskSchema = z.object({

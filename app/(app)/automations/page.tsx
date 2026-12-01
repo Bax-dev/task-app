@@ -40,7 +40,7 @@ export default function AutomationsPage() {
   const { data: members = [] } = useGetOrgMembersQuery(selectedOrg, { skip: !selectedOrg });
 
   const currentUserRole = members.find((m: any) => m.id === currentUser?.id)?.role;
-  const isAdmin = currentUserRole === 'OWNER' || currentUserRole === 'ADMIN';
+  const isAdmin = currentUserRole === 'ADMIN';
 
   // Auto-select first org
   useEffect(() => {

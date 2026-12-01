@@ -17,7 +17,10 @@ export interface ThemeColor {
 }
 
 export const THEME_COLORS: ThemeColor[] = [
-  { id: 'silver', label: 'Silver', primary: 'oklch(0.45 0.02 240)', primaryDark: 'oklch(0.7 0.012 240)' },
+  // Default. Matches the marketing site's blue.
+  { id: 'taskflow', label: 'TaskFlow Blue', primary: 'oklch(0.53 0.2 262)', primaryDark: 'oklch(0.7 0.15 262)' },
+  // Was DEFAULT_THEME_ID (the old default); renamed so users still on the old default move to TaskFlow Blue.
+  { id: 'graphite', label: 'Graphite', primary: 'oklch(0.45 0.02 240)', primaryDark: 'oklch(0.7 0.012 240)' },
   { id: 'violet', label: 'Violet', primary: 'oklch(0.45 0.31 283)', primaryDark: 'oklch(0.65 0.25 283)' },
   { id: 'blue', label: 'Blue', primary: 'oklch(0.45 0.24 260)', primaryDark: 'oklch(0.65 0.22 260)' },
   { id: 'green', label: 'Green', primary: 'oklch(0.45 0.18 155)', primaryDark: 'oklch(0.65 0.2 155)' },
@@ -25,6 +28,8 @@ export const THEME_COLORS: ThemeColor[] = [
   { id: 'teal', label: 'Teal', primary: 'oklch(0.48 0.15 195)', primaryDark: 'oklch(0.65 0.15 195)' },
   { id: 'slate', label: 'Slate', primary: 'oklch(0.35 0.02 260)', primaryDark: 'oklch(0.6 0.02 260)' },
 ];
+
+export const DEFAULT_THEME_ID = 'taskflow';
 
 const DEFAULT_MODULE_CARDS: ModuleCard[] = [
   { id: 'tasks', name: 'Tasks', href: '/tasks', icon: 'CheckSquare', visible: true },
@@ -41,67 +46,52 @@ function sanitizeThemeColorId(themeColorId: string | undefined, customColors: Th
     ...THEME_COLORS.map((theme) => theme.id),
     ...customColors.map((theme) => theme.id),
   ]);
-  return themeColorId && validIds.has(themeColorId) ? themeColorId : 'silver';
+  return themeColorId && validIds.has(themeColorId) ? themeColorId : DEFAULT_THEME_ID;
 }
 
 function isValidHex(value: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
+export type ColorMode = 'light' | 'dark' | 'system';
+
+export interface TaskPrefs {
+  quickSpaceId?: string;
+  quickProjectId?: string;
+  createSpaceId?: string;
+  createProjectId?: string;
+}
+
+export interface AiChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+// Kept in the user's account (synced by PreferencesSync), never in browser storage.
+export const MAX_AI_CHAT_MESSAGES = 40;
+
 interface PreferencesState {
   moduleCards: ModuleCard[];
   themeColorId: string;
   customThemeColors: ThemeColor[];
   dueSoonEnabled: boolean;
+  colorMode: ColorMode;
+  sidebarCollapsed: boolean;
+  taskPrefs: TaskPrefs;
+  aiChat: AiChatMessage[];
 }
 
-function loadFromStorage(): PreferencesState {
-  if (typeof window === 'undefined') {
-    return {
-      moduleCards: DEFAULT_MODULE_CARDS,
-      themeColorId: 'silver',
-      customThemeColors: [],
-      dueSoonEnabled: true,
-    };
-  }
-  try {
-    const saved = localStorage.getItem('taskflow-preferences');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      const savedIds = new Set(parsed.moduleCards?.map((c: ModuleCard) => c.id) || []);
-      const merged = [
-        ...(parsed.moduleCards || []),
-        ...DEFAULT_MODULE_CARDS.filter((d) => !savedIds.has(d.id)),
-      ];
-      const customThemeColors: ThemeColor[] = Array.isArray(parsed.customThemeColors)
-        ? parsed.customThemeColors.filter(
-            (c: any) => c && typeof c.id === 'string' && typeof c.primary === 'string',
-          )
-        : [];
-      return {
-        moduleCards: merged,
-        themeColorId: sanitizeThemeColorId(parsed.themeColorId, customThemeColors),
-        customThemeColors,
-        dueSoonEnabled: parsed.dueSoonEnabled ?? true,
-      };
-    }
-  } catch {}
-  return {
-    moduleCards: DEFAULT_MODULE_CARDS,
-    themeColorId: 'silver',
-    customThemeColors: [],
-    dueSoonEnabled: true,
-  };
-}
-
-function saveToStorage(state: PreferencesState) {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem('taskflow-preferences', JSON.stringify(state));
-  } catch {}
-}
-
-const initialState: PreferencesState = loadFromStorage();
+// Everyone starts from defaults; the signed-in user's saved values arrive from the server.
+const initialState: PreferencesState = {
+  moduleCards: DEFAULT_MODULE_CARDS,
+  themeColorId: DEFAULT_THEME_ID,
+  customThemeColors: [],
+  dueSoonEnabled: true,
+  colorMode: 'system',
+  sidebarCollapsed: false,
+  taskPrefs: {},
+  aiChat: [],
+};
 
 const preferencesSlice = createSlice({
   name: 'preferences',
@@ -111,27 +101,22 @@ const preferencesSlice = createSlice({
       const card = state.moduleCards.find((c) => c.id === action.payload.id);
       if (card) {
         card.name = action.payload.name;
-        saveToStorage(state);
       }
     },
     toggleModuleCard: (state, action: PayloadAction<string>) => {
       const card = state.moduleCards.find((c) => c.id === action.payload);
       if (card) {
         card.visible = !card.visible;
-        saveToStorage(state);
       }
     },
     reorderModuleCards: (state, action: PayloadAction<ModuleCard[]>) => {
       state.moduleCards = action.payload;
-      saveToStorage(state);
     },
     resetModuleCards: (state) => {
       state.moduleCards = DEFAULT_MODULE_CARDS;
-      saveToStorage(state);
     },
     setThemeColor: (state, action: PayloadAction<string>) => {
       state.themeColorId = sanitizeThemeColorId(action.payload, state.customThemeColors);
-      saveToStorage(state);
     },
     addCustomThemeColor: (state, action: PayloadAction<{ hex: string; label?: string }>) => {
       const { hex, label } = action.payload;
@@ -149,19 +134,30 @@ const preferencesSlice = createSlice({
       };
       state.customThemeColors.push(color);
       state.themeColorId = id;
-      saveToStorage(state);
     },
     removeCustomThemeColor: (state, action: PayloadAction<string>) => {
       state.customThemeColors = state.customThemeColors.filter((c) => c.id !== action.payload);
       if (state.themeColorId === action.payload) {
-        state.themeColorId = 'silver';
+        state.themeColorId = DEFAULT_THEME_ID;
       }
-      saveToStorage(state);
     },
     setDueSoonEnabled: (state, action: PayloadAction<boolean>) => {
       state.dueSoonEnabled = action.payload;
-      saveToStorage(state);
     },
+    setColorMode: (state, action: PayloadAction<ColorMode>) => {
+      state.colorMode = action.payload;
+    },
+    setSidebarCollapsed: (state, action: PayloadAction<boolean>) => {
+      state.sidebarCollapsed = action.payload;
+    },
+    setTaskPrefs: (state, action: PayloadAction<Partial<TaskPrefs>>) => {
+      state.taskPrefs = { ...state.taskPrefs, ...action.payload };
+    },
+    setAiChat: (state, action: PayloadAction<AiChatMessage[]>) => {
+      state.aiChat = action.payload.slice(-MAX_AI_CHAT_MESSAGES);
+    },
+    // On sign-out: the next person in this tab must not see the previous user's settings or AI chat.
+    resetPreferences: () => initialState,
     hydratePreferences: (state, action: PayloadAction<Partial<PreferencesState>>) => {
       if (action.payload.customThemeColors !== undefined) {
         state.customThemeColors = action.payload.customThemeColors;
@@ -180,8 +176,11 @@ const preferencesSlice = createSlice({
       if (action.payload.dueSoonEnabled !== undefined) {
         state.dueSoonEnabled = action.payload.dueSoonEnabled;
       }
+      if (action.payload.colorMode !== undefined) state.colorMode = action.payload.colorMode;
+      if (action.payload.sidebarCollapsed !== undefined) state.sidebarCollapsed = action.payload.sidebarCollapsed;
+      if (action.payload.taskPrefs !== undefined) state.taskPrefs = action.payload.taskPrefs;
+      if (action.payload.aiChat !== undefined) state.aiChat = action.payload.aiChat.slice(-MAX_AI_CHAT_MESSAGES);
       state.themeColorId = sanitizeThemeColorId(state.themeColorId, state.customThemeColors);
-      saveToStorage(state);
     },
   },
 });
@@ -195,6 +194,11 @@ export const {
   addCustomThemeColor,
   removeCustomThemeColor,
   setDueSoonEnabled,
+  setColorMode,
+  setSidebarCollapsed,
+  setTaskPrefs,
+  setAiChat,
+  resetPreferences,
   hydratePreferences,
 } = preferencesSlice.actions;
 
@@ -218,11 +222,12 @@ export const selectAllThemeColors = (state: { preferences: PreferencesState }) =
 export const selectDueSoonEnabled = (state: { preferences: PreferencesState }) =>
   state.preferences.dueSoonEnabled;
 
-export const selectSyncablePreferences = (state: { preferences: PreferencesState }) => ({
-  themeColorId: state.preferences.themeColorId,
-  customThemeColors: state.preferences.customThemeColors,
-  moduleCards: state.preferences.moduleCards,
-  dueSoonEnabled: state.preferences.dueSoonEnabled,
-});
+export const selectColorMode = (state: { preferences: PreferencesState }) => state.preferences.colorMode;
+export const selectSidebarCollapsed = (state: { preferences: PreferencesState }) => state.preferences.sidebarCollapsed;
+export const selectTaskPrefs = (state: { preferences: PreferencesState }) => state.preferences.taskPrefs;
+export const selectAiChat = (state: { preferences: PreferencesState }) => state.preferences.aiChat;
+
+/** Everything saved to the user's account (the whole slice). */
+export const selectSyncablePreferences = (state: { preferences: PreferencesState }) => state.preferences;
 
 export default preferencesSlice.reducer;

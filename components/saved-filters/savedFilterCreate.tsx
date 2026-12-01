@@ -10,36 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useCreateSavedFilterMutation } from '@/store/api';
-
-const STATUS_COLORS: Record<string, string> = {
-  TODO: '#6366f1',
-  IN_PROGRESS: '#f59e0b',
-  DONE: '#22c55e',
-  REJECTED: '#ef4444',
-  CANCELLED: '#94a3b8',
-};
-
-const PRIORITY_COLORS: Record<string, string> = {
-  LOW: '#3b82f6',
-  MEDIUM: '#f59e0b',
-  HIGH: '#f97316',
-  URGENT: '#ef4444',
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  TODO: 'Todo',
-  IN_PROGRESS: 'In Progress',
-  DONE: 'Done',
-  REJECTED: 'Rejected',
-  CANCELLED: 'Cancelled',
-};
-
-const PRIORITY_LABELS: Record<string, string> = {
-  LOW: 'Low',
-  MEDIUM: 'Medium',
-  HIGH: 'High',
-  URGENT: 'Urgent',
-};
+import { PRIORITY_HEX, PRIORITY_LABELS, STATUS_HEX, STATUS_LABELS } from '@/lib/task-styles';
 
 const DUE_DATE_OPTIONS = [
   { value: 'overdue', label: 'Overdue' },
@@ -117,12 +88,12 @@ export default function SavedFilterCreate({
             <p className="text-xs font-medium text-muted-foreground">Current Filter Criteria:</p>
             <div className="flex flex-wrap gap-1.5">
               {filterStatus.map((s) => (
-                <span key={s} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: `${STATUS_COLORS[s]}18`, color: STATUS_COLORS[s] }}>
+                <span key={s} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: `${STATUS_HEX[s]}18`, color: STATUS_HEX[s] }}>
                   {STATUS_LABELS[s]}
                 </span>
               ))}
               {filterPriority.map((p) => (
-                <span key={p} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: `${PRIORITY_COLORS[p]}18`, color: PRIORITY_COLORS[p] }}>
+                <span key={p} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: `${PRIORITY_HEX[p]}18`, color: PRIORITY_HEX[p] }}>
                   {PRIORITY_LABELS[p]}
                 </span>
               ))}

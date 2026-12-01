@@ -1,5 +1,5 @@
 import * as userModel from '../models';
-import { UpdateUserDTO, AddMemberDTO, UpdatePreferencesDTO } from '../types';
+import { UpdateUserDTO, UpdatePreferencesDTO } from '../types';
 import { logAudit } from '@/lib/audit';
 
 export async function getUserProfile(userId: string) {
@@ -32,27 +32,6 @@ export async function getOrganizationMembers(organizationId: string) {
     email: m.email,
     role: m.memberships[0]?.role ?? 'MEMBER',
   }));
-}
-
-export async function addMemberDirectly(dto: AddMemberDTO) {
-  const user = await userModel.findUserByEmail(dto.email);
-  if (!user) {
-    throw new Error('USER_NOT_FOUND');
-  }
-
-  const existing = await userModel.findMembership(user.id, dto.organizationId);
-  if (existing) {
-    throw new Error('User is already a member of this organization');
-  }
-
-  const membership = await userModel.createMembership({
-    userId: user.id,
-    organizationId: dto.organizationId,
-    role: dto.role,
-  });
-
-  logAudit({ userId: user.id, organizationId: dto.organizationId, description: `added member ${dto.email} as ${dto.role}` });
-  return { user: membership.user, role: dto.role };
 }
 
 export async function removeMember(adminUserId: string, userId: string, organizationId: string) {

@@ -24,6 +24,8 @@ const taskInclude = {
     include: { label: true },
     orderBy: { createdAt: 'asc' as const },
   },
+  parent: { select: { id: true, title: true, taskNumber: true, projectId: true, status: true } },
+  _count: { select: { children: true } },
 };
 
 export async function createTask(data: {
@@ -36,6 +38,7 @@ export async function createTask(data: {
   projectId: string;
   createdById: string;
   issueTypeId?: string | null;
+  parentId?: string | null;
 }) {
   // Get the organization ID via the project's space
   const project = await prisma.project.findUnique({
@@ -44,34 +47,66 @@ export async function createTask(data: {
   });
   if (!project) throw new Error('Project not found');
 
-  // Atomically increment the org task counter and create the task
-  const org = await prisma.organization.update({
-    where: { id: project.space.organizationId },
-    data: { taskCounter: { increment: 1 } },
-    select: { taskCounter: true },
-  });
+  // One transaction: if the create fails, the counter bump rolls back and no task number is burned.
+  return prisma.$transaction(async (tx) => {
+    const org = await tx.organization.update({
+      where: { id: project.space.organizationId },
+      data: { taskCounter: { increment: 1 } },
+      select: { taskCounter: true },
+    });
 
-  return prisma.task.create({
-    data: {
-      title: data.title,
-      description: data.description,
-      status: data.status,
-      priority: data.priority,
-      assignToSpace: data.assignToSpace ?? false,
-      dueDate: data.dueDate,
-      projectId: data.projectId,
-      createdById: data.createdById,
-      taskNumber: org.taskCounter,
-      issueTypeId: data.issueTypeId ?? null,
-    },
-    include: taskInclude,
+    return tx.task.create({
+      data: {
+        title: data.title,
+        description: data.description,
+        status: data.status,
+        priority: data.priority,
+        assignToSpace: data.assignToSpace ?? false,
+        dueDate: data.dueDate,
+        projectId: data.projectId,
+        createdById: data.createdById,
+        taskNumber: org.taskCounter,
+        issueTypeId: data.issueTypeId ?? null,
+        parentId: data.parentId ?? null,
+      },
+      include: taskInclude,
+    });
   });
 }
 
 export async function findTaskById(id: string) {
   return prisma.task.findUnique({
     where: { id },
-    include: taskInclude,
+    include: {
+      ...taskInclude,
+      children: {
+        select: {
+          id: true,
+          title: true,
+          taskNumber: true,
+          status: true,
+          priority: true,
+          projectId: true,
+        },
+        orderBy: { createdAt: 'asc' },
+        take: 500, // shortcut: cap child list on the detail page; paginate if epics grow past this
+      },
+    },
+  });
+}
+
+/** Just what the hierarchy rules need: where the task lives and whether it has a parent or children. */
+export async function findHierarchyInfo(id: string) {
+  return prisma.task.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      parentId: true,
+      project: {
+        select: { spaceId: true, space: { select: { organizationId: true } } },
+      },
+      _count: { select: { children: true } },
+    },
   });
 }
 
@@ -85,24 +120,15 @@ export async function findTasksByProject(projectId: string) {
 }
 
 function userTasksWhere(userId: string): Prisma.TaskWhereInput {
+  // Same rule as canAccessSpace: still in the org, and an org admin or a member of the task's space.
+  // Checked for every row, so leaving a space (or the org) hides its tasks even if you created them.
+  const canSeeSpace: Prisma.SpaceWhereInput = {
+    organization: { memberships: { some: { userId } } },
+    OR: [{ organization: { memberships: { some: { userId, role: 'ADMIN' } } } }, { members: { some: { userId } } }],
+  };
   return {
-    // Current members only: created/assigned tasks in an org the user has left must not show.
-    project: { space: { organization: { memberships: { some: { userId } } } } },
-    OR: [
-      { createdById: userId },
-      { assignments: { some: { userId } } },
-      {
-        assignToSpace: true,
-        project: {
-          space: {
-            OR: [
-              { organization: { memberships: { some: { userId, role: 'ADMIN' } } } },
-              { members: { some: { userId } } },
-            ],
-          },
-        },
-      },
-    ],
+    project: { space: canSeeSpace },
+    OR: [{ createdById: userId }, { assignments: { some: { userId } } }, { assignToSpace: true }],
   };
 }
 
@@ -165,6 +191,7 @@ export async function updateTask(id: string, data: {
   dueDate?: Date | null;
   rejectionReason?: string | null;
   issueTypeId?: string | null;
+  parentId?: string | null;
 }, { clearAssignments = false } = {}) {
   return prisma.task.update({
     where: { id },
@@ -205,39 +232,52 @@ export async function findAssignment(taskId: string, userId: string) {
   });
 }
 
-// Returns *candidate* overdue tasks (dueDate strictly in the past at the UTC level).
-// Per-recipient timezone-aware filtering and dedupe happens in the service layer.
+// Returns *candidate* overdue tasks (dueDate strictly in the past at the UTC level), with only the
+// fields the reminder needs. Per-recipient timezone filtering and dedupe happen in the service layer.
 export async function findOverdueTaskCandidates(referenceDate = new Date()) {
+  const recipient = { select: { id: true, name: true, email: true, timezone: true } } as const;
   return prisma.task.findMany({
     where: {
       dueDate: { lt: referenceDate, not: null },
-      status: { notIn: [TaskStatus.DONE, TaskStatus.CANCELLED] },
+      // Closed work is never overdue (same rule as isOverdue in lib/dashboard-gadgets.ts).
+      status: {
+        notIn: [TaskStatus.DONE, TaskStatus.CANCELLED, TaskStatus.REJECTED],
+      },
     },
-    include: {
-      ...taskInclude,
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      dueDate: true,
+      projectId: true,
+      assignToSpace: true,
+      assignments: { select: { user: recipient } },
       project: {
         select: {
-          id: true,
           name: true,
-          spaceId: true,
           space: {
-            select: {
-              id: true,
-              name: true,
-              organizationId: true,
-              organization: { select: { slug: true } },
-              members: {
-                select: {
-                  user: { select: { id: true, name: true, email: true, timezone: true } },
-                },
-              },
-            },
+            select: { name: true, members: { select: { user: recipient } } },
           },
         },
       },
     },
     orderBy: { dueDate: 'asc' },
   });
+}
+
+/** Keys `${taskId}:${userId}:${sentOnDate}` of reminders already sent, in one query. */
+export async function findSentOverdueReminders(taskIds: string[], dates: string[]) {
+  if (!taskIds.length) return new Set<string>();
+  const rows = await prisma.taskOverdueReminder.findMany({
+    where: { taskId: { in: taskIds }, sentOnDate: { in: dates } },
+    select: { taskId: true, userId: true, sentOnDate: true },
+  });
+  return new Set(rows.map((r) => `${r.taskId}:${r.userId}:${r.sentOnDate}`));
+}
+
+/** Releases a claim when the email failed, so the next run retries it. */
+export async function releaseOverdueReminder(params: { taskId: string; userId: string; sentOnDate: string }) {
+  await prisma.taskOverdueReminder.deleteMany({ where: params });
 }
 
 // Atomic per-(task, user, local-day) dedupe insert. Returns true if this call

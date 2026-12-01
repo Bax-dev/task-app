@@ -20,8 +20,9 @@ import {
 import LandingNav from '@/components/landing/LandingNav';
 
 export const metadata = {
-  title: 'User Manual - TaskFlow',
+  title: 'User Manual',
   description: 'Learn how to use TaskFlow to manage your projects, tasks, and team collaboration.',
+  alternates: { canonical: '/user-manual' },
 };
 
 const sections = [

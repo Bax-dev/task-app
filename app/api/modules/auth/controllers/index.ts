@@ -126,6 +126,8 @@ export async function handleVerifyOTP(request: NextRequest) {
     const ip = clientIp(request);
     const limit = await loginLimiter.check(`verify-otp:${ip}`);
     if (!limit.success) return rateLimitResponse(limit.resetIn);
+    // Signs the browser in: same login-CSRF guard as handleLogin (a form post can't send JSON).
+    if (!isJsonRequest(request)) return errorResponse('Expected application/json', 415);
 
     const body = await request.json();
     const validation = validateBody(verifyOTPSchema, body);
@@ -137,7 +139,8 @@ export async function handleVerifyOTP(request: NextRequest) {
     const result = await authService.verifyOTP(
       validation.data.email,
       validation.data.otp,
-      validation.data.purpose
+      validation.data.purpose,
+      validation.data.password
     );
     if ('token' in result) {
       // verify-email finished signup: hand out the session as cookies, never in the body.
@@ -333,6 +336,7 @@ export async function handleMfaVerify(request: NextRequest) {
     const ip = clientIp(request);
     const limit = await loginLimiter.check(`mfa-verify:${ip}`);
     if (!limit.success) return rateLimitResponse(limit.resetIn);
+    if (!isJsonRequest(request)) return errorResponse('Expected application/json', 415);
 
     const validation = validateBody(mfaVerifySchema, await readJson(request));
     if (!validation.success) return errorResponse(validation.error);

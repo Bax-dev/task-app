@@ -16,9 +16,11 @@ interface OTPVerifyFormProps {
   onBack: () => void;
   /** verify-email: called once the code is accepted (the server has set the session or returned a 2FA challenge). */
   onVerified?: (result: VerifyOtpResult) => void;
+  /** Required for verify-email: the password the user just signed up or logged in with. */
+  password?: string;
 }
 
-export default function OTPVerifyForm({ email, purpose, onBack, onVerified }: OTPVerifyFormProps) {
+export default function OTPVerifyForm({ email, purpose, onBack, onVerified, password }: OTPVerifyFormProps) {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [step, setStep] = useState<'otp' | 'reset'>('otp');
   const [resetToken, setResetToken] = useState('');
@@ -68,7 +70,7 @@ export default function OTPVerifyForm({ email, purpose, onBack, onVerified }: OT
 
   const handleVerify = async (otpCode: string) => {
     try {
-      const result = await verifyOtp({ email, otp: otpCode, purpose }).unwrap();
+      const result = await verifyOtp({ email, otp: otpCode, purpose, ...(purpose === 'verify-email' ? { password } : {}) }).unwrap();
       toast.success('Code verified!');
       if (purpose === 'forgot-password') {
         setResetToken(('resetToken' in result && result.resetToken) || otpCode);

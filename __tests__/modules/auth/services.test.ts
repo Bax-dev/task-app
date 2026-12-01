@@ -270,4 +270,20 @@ describe('Auth Service', () => {
 
     expect((prisma.user.update as any).mock.calls[0][0].data).not.toHaveProperty('passwordHash');
   });
+
+  it('confirming a signup code needs the password on the account, so a re-signup cannot take it over', async () => {
+    const { prisma } = await import('@/lib/db/client');
+    const { verifyPassword } = await import('@/lib/auth/password');
+    const otp = await import('@/lib/otp');
+    // An attacker re-registered the unverified address: the stored hash is now theirs.
+    (prisma.user.findUnique as any).mockResolvedValue({ id: 'user-1', email: 'v@corp.com', passwordHash: 'attacker-hash', emailVerifiedAt: null });
+    (verifyPassword as any).mockImplementation(async (pw: string, hash: string) => hash === 'attacker-hash' && pw === 'attacker-pw');
+    vi.spyOn(otp, 'verifyOTP').mockResolvedValue(true);
+
+    const { verifyOTP } = await import('@/app/api/modules/auth/services');
+    // The real owner types the emailed code with their own password: refused, nothing is verified.
+    await expect(verifyOTP('v@corp.com', '123456', 'verify-email', 'victim-pw')).rejects.toThrow('Invalid or expired OTP');
+    await expect(verifyOTP('v@corp.com', '123456', 'verify-email')).rejects.toThrow('Invalid or expired OTP');
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
 });

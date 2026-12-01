@@ -10,7 +10,7 @@ export default async function Image() {
     (
       <div
         style={{
-          background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%)',
+          background: 'linear-gradient(135deg, #0b1220 0%, #162644 60%, #1d3a7a 100%)',
           width: '100%',
           height: '100%',
           display: 'flex',
@@ -28,23 +28,12 @@ export default async function Image() {
             marginBottom: '32px',
           }}
         >
-          <div
-            style={{
-              width: '64px',
-              height: '64px',
-              background: '#7c3aed',
-              borderRadius: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '32px',
-              fontWeight: 'bold',
-              color: 'white',
-            }}
-          >
-            T
-          </div>
-          <span style={{ fontSize: '48px', fontWeight: 'bold', color: '#7c3aed' }}>
+          <svg width="72" height="72" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#2261dd" />
+            <path d="M9 10.5l5.5 5.5L9 21.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M16.5 10.5L22 16l-5.5 5.5" fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span style={{ fontSize: '48px', fontWeight: 'bold', color: 'white' }}>
             TaskFlow
           </span>
         </div>
@@ -63,7 +52,7 @@ export default async function Image() {
         <p
           style={{
             fontSize: '24px',
-            color: '#a1a1aa',
+            color: '#b4c2e0',
             textAlign: 'center',
             marginTop: '24px',
             maxWidth: '800px',
@@ -76,18 +65,18 @@ export default async function Image() {
             display: 'flex',
             gap: '32px',
             marginTop: '48px',
-            color: '#a1a1aa',
+            color: '#b4c2e0',
             fontSize: '18px',
           }}
         >
           <span>Tasks</span>
-          <span style={{ color: '#4a4a5a' }}>|</span>
+          <span style={{ color: '#4a5a80' }}>|</span>
           <span>Projects</span>
-          <span style={{ color: '#4a4a5a' }}>|</span>
+          <span style={{ color: '#4a5a80' }}>|</span>
           <span>Teams</span>
-          <span style={{ color: '#4a4a5a' }}>|</span>
+          <span style={{ color: '#4a5a80' }}>|</span>
           <span>Notes</span>
-          <span style={{ color: '#4a4a5a' }}>|</span>
+          <span style={{ color: '#4a5a80' }}>|</span>
           <span>Activity Logs</span>
         </div>
       </div>

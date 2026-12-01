@@ -7,16 +7,16 @@ import { Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGetMeQuery, useLogoutMutation, apiSlice } from '@/store/api';
 import { useAppDispatch } from '@/store/hooks';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/components/theme-provider';
 import { Sun, Moon, Monitor } from 'lucide-react';
 import { toast } from 'sonner';
 
 const links = [
   { label: 'Features', href: '/#features' },
-  { label: 'How It Works', href: '/#how-it-works' },
-  { label: 'Testimonials', href: '/#testimonials' },
+  { label: 'Use cases', href: '/#use-cases' },
   { label: 'Pricing', href: '/#pricing' },
   { label: 'User Manual', href: '/user-manual' },
+  { label: 'FAQs', href: '/faq' },
 ];
 
 export default function MobileNav() {
@@ -41,7 +41,7 @@ export default function MobileNav() {
   };
 
   return (
-    <div className="sm:hidden">
+    <div className="lg:hidden">
       <button
         onClick={() => setOpen(!open)}
         className="text-muted-foreground hover:text-foreground p-1"
@@ -65,11 +65,11 @@ export default function MobileNav() {
             ))}
             <div className="flex items-center gap-1 py-2">
               <span className="text-xs text-muted-foreground mr-2">Theme:</span>
-              {[
+              {([
                 { id: 'light', icon: Sun },
                 { id: 'dark', icon: Moon },
                 { id: 'system', icon: Monitor },
-              ].map(({ id, icon: Icon }) => (
+              ] as const).map(({ id, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => setTheme(id)}
@@ -94,10 +94,10 @@ export default function MobileNav() {
             ) : (
               <>
                 <Link href="/login" onClick={() => setOpen(false)} className="text-sm font-medium text-foreground py-2">
-                  Log in
+                  Sign in
                 </Link>
                 <Link href="/signup" onClick={() => setOpen(false)}>
-                  <Button size="sm" className="w-full">Get Started Free</Button>
+                  <Button size="sm" className="w-full">Get it free</Button>
                 </Link>
               </>
             )}

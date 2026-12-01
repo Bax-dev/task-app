@@ -5,6 +5,7 @@ import type { Organization, Member } from '@/types/organization';
 import type { Project } from '@/types/project';
 import type { Task } from '@/types/task';
 import type { Page } from '@/lib/pagination';
+import { isProtectedPath } from '@/lib/auth/constants';
 import type { Space } from '@/types/space';
 import type { Notification, NotificationsResponse } from '@/types/notification';
 import type { Invitation } from '@/types/invitation';
@@ -28,7 +29,7 @@ import type {
   DailyReportsOverview,
   Weekday,
 } from '@/types/daily-report';
-import type { ThemeColor, ModuleCard } from '@/store/slices/preferencesSlice';
+import type { ThemeColor, ModuleCard, ColorMode, TaskPrefs, AiChatMessage } from '@/store/slices/preferencesSlice';
 
 export type UserTasksFilter = { status?: string; q?: string; sort?: string };
 export type UserTasksPage = Page<Task> & { statusCounts: Partial<Record<string, number>> };
@@ -45,6 +46,10 @@ export type UserPreferencesPayload = {
   customThemeColors?: ThemeColor[];
   moduleCards?: ModuleCard[];
   dueSoonEnabled?: boolean;
+  colorMode?: ColorMode;
+  sidebarCollapsed?: boolean;
+  taskPrefs?: TaskPrefs;
+  aiChat?: AiChatMessage[];
 };
 
 const rawBaseQuery = fetchBaseQuery({
@@ -124,15 +129,14 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
     if (refreshed) {
       result = await rawBaseQuery(args, api, extraOptions);
     } else {
+      // Clears stale session cookies so the next page load doesn't try to refresh again.
       await rawBaseQuery({ url: '/auth/logout', method: 'POST' }, api, extraOptions);
-      api.dispatch(apiSlice.util.resetApiState());
-      if (typeof window !== 'undefined') {
-        const path = window.location.pathname;
-        const publicPaths = ['/', '/login', '/signup', '/forgot-password', '/user-manual'];
-        const isPublic = publicPaths.includes(path) || path.startsWith('/invite/');
-        if (!isPublic) {
-          window.location.href = '/login';
-        }
+      // Only bounce from pages that need login; public pages (landing, FAQ, privacy…) stay put.
+      // Don't reset the cache there: resetting refetches the mounted /auth/me query, which 401s again
+      // and loops (me → refresh → logout → reset → me …). The 401 itself means "signed out".
+      if (typeof window === 'undefined' || isProtectedPath(window.location.pathname)) {
+        api.dispatch(apiSlice.util.resetApiState());
+        if (typeof window !== 'undefined') window.location.href = '/login';
       }
     }
   }
@@ -229,13 +233,10 @@ export const apiSlice = createApi({
       query: () => ({ url: '/auth/logout', method: 'POST' }),
       invalidatesTags: ['Auth', 'Organizations', 'Projects', 'Tasks', 'Notifications'],
     }),
-    refreshToken: builder.mutation<void, void>({
-      query: () => ({ url: '/auth/refresh', method: 'POST' }),
-    }),
     forgotPassword: builder.mutation<void, { email: string }>({
       query: (body) => ({ url: '/auth/forgot-password', method: 'POST', body }),
     }),
-    verifyOtp: builder.mutation<VerifyOtpResult, { email: string; otp: string; purpose?: string }>({
+    verifyOtp: builder.mutation<VerifyOtpResult, { email: string; otp: string; purpose?: string; password?: string }>({
       query: (body) => ({ url: '/auth/verify-otp', method: 'POST', body }),
       invalidatesTags: ['Auth'], // verify-email signs the user in
     }),
@@ -283,10 +284,6 @@ export const apiSlice = createApi({
     getOrgMembers: builder.query<Member[], string>({
       query: (orgId) => `/organizations/${orgId}/members`,
       providesTags: (_, __, orgId) => [{ type: 'Members', id: orgId }],
-    }),
-    addOrgMember: builder.mutation<void, { orgId: string; email: string; role?: string }>({
-      query: ({ orgId, ...body }) => ({ url: `/organizations/${orgId}/members/add`, method: 'POST', body }),
-      invalidatesTags: (_, __, { orgId }) => [{ type: 'Members', id: orgId }],
     }),
     removeOrgMember: builder.mutation<void, { orgId: string; userId: string }>({
       query: ({ orgId, userId }) => ({ url: `/organizations/${orgId}/members/${userId}`, method: 'DELETE' }),
@@ -433,16 +430,18 @@ export const apiSlice = createApi({
     }),
     getTask: builder.query<Task, string>({
       query: (id) => `/tasks/${id}`,
-      providesTags: (_, __, id) => [{ type: 'Tasks', id }],
+      // Children's tags too, so a child's status change refreshes the parent's progress.
+      providesTags: (result, __, id) => [{ type: 'Tasks', id }, ...(result?.children ?? []).map((c) => ({ type: 'Tasks' as const, id: c.id }))],
     }),
-    createTask: builder.mutation<Task, { title: string; description?: string; status?: string; priority?: string; assignToSpace?: boolean; dueDate?: string | null; projectId: string; assigneeIds?: string[]; issueTypeId?: string | null }>({
+    createTask: builder.mutation<Task, { title: string; description?: string; status?: string; priority?: string; assignToSpace?: boolean; dueDate?: string | null; projectId: string; assigneeIds?: string[]; issueTypeId?: string | null; parentId?: string | null }>({
       query: (body) => ({ url: '/tasks', method: 'POST', body }),
-      invalidatesTags: (_, __, { projectId }) => [
+      invalidatesTags: (_, __, { projectId, parentId }) => [
         { type: 'Tasks', id: 'LIST' },
         { type: 'Tasks', id: `project-${projectId}` },
+        ...(parentId ? [{ type: 'Tasks' as const, id: parentId }] : []),
       ],
     }),
-    updateTask: builder.mutation<Task, { id: string; title?: string; description?: string | null; status?: string; priority?: string; assignToSpace?: boolean; dueDate?: string | null; rejectionReason?: string | null; issueTypeId?: string | null }>({
+    updateTask: builder.mutation<Task, { id: string; title?: string; description?: string | null; status?: string; priority?: string; assignToSpace?: boolean; dueDate?: string | null; rejectionReason?: string | null; issueTypeId?: string | null; parentId?: string | null }>({
       query: ({ id, ...body }) => ({ url: `/tasks/${id}`, method: 'PATCH', body }),
       async onQueryStarted({ id, ...patch }, { dispatch, getState, queryFulfilled }) {
         const state = getState() as any;
@@ -527,7 +526,7 @@ export const apiSlice = createApi({
       },
       invalidatesTags: (result) =>
         result
-          ? [{ type: 'Tasks', id: result.id }, { type: 'Tasks', id: 'LIST' }, { type: 'Tasks', id: `project-${result.projectId}` }]
+          ? [{ type: 'Tasks', id: result.id }, { type: 'Tasks', id: 'LIST' }, { type: 'Tasks', id: `project-${result.projectId}` }, ...(result.parentId ? [{ type: 'Tasks' as const, id: result.parentId }] : [])]
           : [{ type: 'Tasks', id: 'LIST' }],
     }),
     moveTask: builder.mutation<Task, { id: string; position: number; boardColumnId?: string | null; status?: string }>({
@@ -699,30 +698,10 @@ export const apiSlice = createApi({
     }),
 
     // ─── Activity Logs ───
-    getUserActivityLogs: builder.infiniteQuery<Page<ActivityLog>, void, string | null>({
-      infiniteQueryOptions: cursorPages,
-      query: ({ pageParam }) => ({ url: '/activity-logs', params: pageParams(pageParam) }),
-      providesTags: (result) => [
-        ...(result?.pages.flatMap((page) => page.items.map(({ id }) => ({ type: 'ActivityLogs' as const, id }))) ?? []),
-        { type: 'ActivityLogs', id: 'LIST' },
-      ],
-    }),
     getOrgActivityLogs: builder.infiniteQuery<Page<ActivityLog>, string, string | null>({
       infiniteQueryOptions: cursorPages,
       query: ({ queryArg: orgId, pageParam }) => ({ url: `/organizations/${orgId}/activity-logs`, params: pageParams(pageParam) }),
       providesTags: [{ type: 'ActivityLogs', id: 'LIST' }],
-    }),
-    createActivityLog: builder.mutation<ActivityLog, { description: string; status?: string; note?: string | null; taskId?: string | null; organizationId: string }>({
-      query: (body) => ({ url: '/activity-logs', method: 'POST', body }),
-      invalidatesTags: [{ type: 'ActivityLogs', id: 'LIST' }],
-    }),
-    updateActivityLog: builder.mutation<ActivityLog, { id: string; description?: string; status?: string; note?: string | null; taskId?: string | null }>({
-      query: ({ id, ...body }) => ({ url: `/activity-logs/${id}`, method: 'PATCH', body }),
-      invalidatesTags: [{ type: 'ActivityLogs', id: 'LIST' }],
-    }),
-    deleteActivityLog: builder.mutation<void, string>({
-      query: (id) => ({ url: `/activity-logs/${id}`, method: 'DELETE' }),
-      invalidatesTags: [{ type: 'ActivityLogs', id: 'LIST' }],
     }),
 
     // ─── Boards ───
@@ -749,18 +728,6 @@ export const apiSlice = createApi({
       query: (id) => ({ url: `/boards/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Boards'],
     }),
-    createBoardColumn: builder.mutation<BoardColumn, { boardId: string; name: string; position: number; wipLimit?: number }>({
-      query: ({ boardId, ...body }) => ({ url: `/boards/${boardId}/columns`, method: 'POST', body }),
-      invalidatesTags: ['Boards'],
-    }),
-    updateBoardColumn: builder.mutation<BoardColumn, { columnId: string; name?: string; position?: number; wipLimit?: number | null }>({
-      query: ({ columnId, ...body }) => ({ url: `/boards/columns/${columnId}`, method: 'PATCH', body }),
-      invalidatesTags: ['Boards'],
-    }),
-    deleteBoardColumn: builder.mutation<void, string>({
-      query: (columnId) => ({ url: `/boards/columns/${columnId}`, method: 'DELETE' }),
-      invalidatesTags: ['Boards'],
-    }),
 
     // ─── Labels ───
     getOrgLabels: builder.query<Label[], string>({
@@ -769,10 +736,6 @@ export const apiSlice = createApi({
         result
           ? [...result.map(({ id }) => ({ type: 'Labels' as const, id })), { type: 'Labels', id: `org-${orgId}` }]
           : [{ type: 'Labels', id: `org-${orgId}` }],
-    }),
-    getLabel: builder.query<Label, string>({
-      query: (id) => `/labels/${id}`,
-      providesTags: (_, __, id) => [{ type: 'Labels', id }],
     }),
     createLabel: builder.mutation<Label, { name: string; color?: string; organizationId: string }>({
       query: (body) => ({ url: '/labels', method: 'POST', body }),
@@ -847,10 +810,6 @@ export const apiSlice = createApi({
     }),
     createCustomField: builder.mutation<CustomField, { name: string; fieldType: string; options?: any; required?: boolean; issueTypeId?: string | null; organizationId: string }>({
       query: (body) => ({ url: '/custom-fields', method: 'POST', body }),
-      invalidatesTags: ['CustomFields'],
-    }),
-    updateCustomField: builder.mutation<CustomField, { id: string; name?: string; fieldType?: string; options?: any; required?: boolean }>({
-      query: ({ id, ...body }) => ({ url: `/custom-fields/${id}`, method: 'PATCH', body }),
       invalidatesTags: ['CustomFields'],
     }),
     deleteCustomField: builder.mutation<void, string>({
@@ -980,25 +939,6 @@ export const apiSlice = createApi({
     }),
 
     // ─── Integrations ───
-    getOrgIntegrations: builder.query<Integration[], string>({
-      query: (orgId) => `/organizations/${orgId}/integrations`,
-      providesTags: (result, _, orgId) =>
-        result
-          ? [...result.map(({ id }) => ({ type: 'Integrations' as const, id })), { type: 'Integrations', id: `org-${orgId}` }]
-          : [{ type: 'Integrations', id: `org-${orgId}` }],
-    }),
-    createIntegration: builder.mutation<Integration, { type: string; name: string; config?: any; enabled?: boolean; organizationId: string }>({
-      query: (body) => ({ url: '/integrations', method: 'POST', body }),
-      invalidatesTags: ['Integrations'],
-    }),
-    updateIntegration: builder.mutation<Integration, { id: string; name?: string; config?: any; enabled?: boolean }>({
-      query: ({ id, ...body }) => ({ url: `/integrations/${id}`, method: 'PATCH', body }),
-      invalidatesTags: ['Integrations'],
-    }),
-    deleteIntegration: builder.mutation<void, string>({
-      query: (id) => ({ url: `/integrations/${id}`, method: 'DELETE' }),
-      invalidatesTags: ['Integrations'],
-    }),
 
     // ─── Saved Filters ───
     getOrgSavedFilters: builder.query<SavedFilter[], string>({
@@ -1062,21 +1002,8 @@ export const apiSlice = createApi({
       query: ({ taskId, subtaskId }) => ({ url: `/tasks/${taskId}/subtasks/${subtaskId}`, method: 'DELETE' }),
       invalidatesTags: (_, __, { taskId }) => [{ type: 'Subtasks', id: `task-${taskId}` }],
     }),
-    reorderSubtasks: builder.mutation<void, { taskId: string; subtaskIds: string[] }>({
-      query: ({ taskId, ...body }) => ({ url: `/tasks/${taskId}/subtasks`, method: 'PUT', body }),
-      invalidatesTags: (_, __, { taskId }) => [{ type: 'Subtasks', id: `task-${taskId}` }],
-    }),
 
     // ─── Reports ───
-    getBurndownChart: builder.query<any, string>({
-      query: (sprintId) => `/reports/burndown?sprintId=${sprintId}`,
-    }),
-    getVelocityChart: builder.query<any, { organizationId: string; sprintCount?: number }>({
-      query: ({ organizationId, sprintCount = 5 }) => `/reports/velocity?organizationId=${organizationId}&sprintCount=${sprintCount}`,
-    }),
-    getCumulativeFlow: builder.query<any, { organizationId: string; days?: number }>({
-      query: ({ organizationId, days = 30 }) => `/reports/cumulative-flow?organizationId=${organizationId}&days=${days}`,
-    }),
 
     // ─── AI (Bedrock) ───
     aiSuggestTask: builder.mutation<{ title: string; description: string; priority: string; subtasks: string[] }, { prompt: string; projectId: string }>({
@@ -1146,7 +1073,6 @@ export const {
   useRegenerateMfaRecoveryCodesMutation,
   useRegisterMutation,
   useLogoutMutation,
-  useRefreshTokenMutation,
   useForgotPasswordMutation,
   useVerifyOtpMutation,
   useResendOtpMutation,
@@ -1161,7 +1087,6 @@ export const {
   useDeleteOrganizationMutation,
   // Members
   useGetOrgMembersQuery,
-  useAddOrgMemberMutation,
   useRemoveOrgMemberMutation,
   useUpdateMemberRoleMutation,
   // Spaces
@@ -1211,23 +1136,15 @@ export const {
   useUpdateNoteMutation,
   useDeleteNoteMutation,
   // Activity Logs
-  useGetUserActivityLogsInfiniteQuery,
   useGetOrgActivityLogsInfiniteQuery,
-  useCreateActivityLogMutation,
-  useUpdateActivityLogMutation,
-  useDeleteActivityLogMutation,
   // Boards
   useGetProjectBoardsQuery,
   useGetBoardQuery,
   useCreateBoardMutation,
   useUpdateBoardMutation,
   useDeleteBoardMutation,
-  useCreateBoardColumnMutation,
-  useUpdateBoardColumnMutation,
-  useDeleteBoardColumnMutation,
   // Labels
   useGetOrgLabelsQuery,
-  useGetLabelQuery,
   useCreateLabelMutation,
   useUpdateLabelMutation,
   useDeleteLabelMutation,
@@ -1246,7 +1163,6 @@ export const {
   // Custom Fields
   useGetOrgCustomFieldsQuery,
   useCreateCustomFieldMutation,
-  useUpdateCustomFieldMutation,
   useDeleteCustomFieldMutation,
   useGetTaskCustomFieldValuesQuery,
   useSetCustomFieldValueMutation,
@@ -1279,10 +1195,6 @@ export const {
   useUpdateAutomationMutation,
   useDeleteAutomationMutation,
   // Integrations
-  useGetOrgIntegrationsQuery,
-  useCreateIntegrationMutation,
-  useUpdateIntegrationMutation,
-  useDeleteIntegrationMutation,
   // Saved Filters
   useGetOrgSavedFiltersQuery,
   useCreateSavedFilterMutation,
@@ -1294,9 +1206,6 @@ export const {
   useUpdateDashboardMutation,
   useDeleteDashboardMutation,
   // Reports
-  useGetBurndownChartQuery,
-  useGetVelocityChartQuery,
-  useGetCumulativeFlowQuery,
   // AI (Bedrock)
   useAiSuggestTaskMutation,
   useAiGenerateSubtasksMutation,
@@ -1307,7 +1216,6 @@ export const {
   useCreateSubtaskMutation,
   useUpdateSubtaskMutation,
   useDeleteSubtaskMutation,
-  useReorderSubtasksMutation,
   // Daily Reports
   useGetDailyReportsQuery,
   useSubmitDailyReportMutation,

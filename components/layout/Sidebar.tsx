@@ -19,9 +19,6 @@ import {
   Kanban,
   Layers,
   LayoutDashboard,
-  NotebookPen,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Plug,
   Repeat2,
@@ -52,54 +49,50 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { toast } from 'sonner';
 import {
   useCreateSpaceMutation,
-  useGetMeQuery,
-  useGetOrgMembersQuery,
   useGetOrganizationsQuery,
   useGetOrgSpacesQuery,
 } from '@/store/api';
-import { ACCENT_CLASSES, type NavAccent } from '@/lib/nav-colors';
 
 interface NavItem {
   name: string;
   href: string;
   icon: any;
-  accent: NavAccent;
   adminOnly?: boolean;
 }
 
 const primaryNav: NavItem[] = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, accent: 'indigo' },
-  { name: 'My Tasks', href: '/tasks', icon: CheckSquare, accent: 'emerald' },
-  { name: 'Calendar', href: '/calendar', icon: CalendarDays, accent: 'amber' },
-  { name: 'Favorites', href: '/favorites', icon: Star, accent: 'yellow' },
+  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'My Tasks', href: '/tasks', icon: CheckSquare },
+  { name: 'Calendar', href: '/calendar', icon: CalendarDays },
+  { name: 'Favorites', href: '/favorites', icon: Star },
 ];
 
 const workNav: NavItem[] = [
-  { name: 'Projects', href: '/projects', icon: FolderOpen, accent: 'blue' },
-  { name: 'Boards', href: '/boards', icon: Kanban, accent: 'violet' },
-  { name: 'Sprints', href: '/sprints', icon: Repeat2, accent: 'rose' },
-  { name: 'Notes', href: '/notes', icon: FileText, accent: 'orange' },
-  { name: 'Daily Reports', href: '/daily-reports', icon: CalendarCheck, accent: 'teal' },
+  { name: 'Projects', href: '/projects', icon: FolderOpen },
+  { name: 'Boards', href: '/boards', icon: Kanban },
+  { name: 'Sprints', href: '/sprints', icon: Repeat2 },
+  { name: 'Notes', href: '/notes', icon: FileText },
+  { name: 'Daily Reports', href: '/daily-reports', icon: CalendarCheck },
 ];
 
 const peopleNav: NavItem[] = [
-  { name: 'Organizations', href: '/organizations', icon: Building2, accent: 'sky' },
-  { name: 'Members', href: '/team', icon: Users, accent: 'fuchsia' },
+  { name: 'Organizations', href: '/organizations', icon: Building2 },
+  { name: 'Members', href: '/team', icon: Users },
 ];
 
 const insightsNav: NavItem[] = [
-  { name: 'Reports', href: '/reports', icon: BarChart3, accent: 'cyan' },
-  { name: 'Dashboards', href: '/dashboards', icon: LayoutDashboard, accent: 'indigo' },
-  { name: 'Saved Filters', href: '/saved-filters', icon: Filter, accent: 'purple' },
-  { name: 'Audit Logs', href: '/activity-logs', icon: Activity, accent: 'slate', adminOnly: true },
+  { name: 'Reports', href: '/reports', icon: BarChart3 },
+  { name: 'Dashboards', href: '/dashboards', icon: LayoutDashboard },
+  { name: 'Saved Filters', href: '/saved-filters', icon: Filter },
+  { name: 'Audit Logs', href: '/activity-logs', icon: Activity, adminOnly: true },
 ];
 
 const configureNav: NavItem[] = [
-  { name: 'Labels', href: '/labels', icon: Tags, accent: 'lime' },
-  { name: 'Issue Types', href: '/issue-types', icon: Layers, accent: 'pink', adminOnly: true },
-  { name: 'Workflows', href: '/workflows', icon: GaugeCircle, accent: 'blue', adminOnly: true },
-  { name: 'Automations', href: '/automations', icon: Zap, accent: 'yellow', adminOnly: true },
-  { name: 'Integrations', href: '/integrations', icon: Plug, accent: 'teal', adminOnly: true },
+  { name: 'Labels', href: '/labels', icon: Tags },
+  { name: 'Issue Types', href: '/issue-types', icon: Layers, adminOnly: true },
+  { name: 'Workflows', href: '/workflows', icon: GaugeCircle, adminOnly: true },
+  { name: 'Automations', href: '/automations', icon: Zap, adminOnly: true },
+  { name: 'Integrations', href: '/integrations', icon: Plug, adminOnly: true },
 ];
 
 const SPACE_COLORS = [
@@ -140,11 +133,9 @@ export default function Sidebar({
   const [spaceDesc, setSpaceDesc] = useState('');
   const [spaceOrgId, setSpaceOrgId] = useState('');
 
-  const { data: user } = useGetMeQuery();
   const { data: organizations = [] } = useGetOrganizationsQuery();
-  const firstOrgId = organizations[0]?.id || '';
-  const { data: orgMembers = [] } = useGetOrgMembersQuery(firstOrgId, { skip: !firstOrgId });
-  const isAdmin = orgMembers.some((member: any) => member.id === user?.id && member.role === 'ADMIN');
+  // Admin pages show if you administer any org; each page and the API still check the specific org.
+  const isAdmin = organizations.some((org: any) => org.currentUserRole === 'ADMIN');
   const [createSpace, { isLoading: isCreatingSpace }] = useCreateSpaceMutation();
 
   const filteredPrimaryNav = useMemo(() => primaryNav.filter((item) => !item.adminOnly || isAdmin), [isAdmin]);
@@ -183,23 +174,10 @@ export default function Sidebar({
   }
 
   return (
-    <aside className={`flex h-full ${collapsed ? 'w-14' : 'w-64'} flex-col overflow-hidden border-r border-border bg-card transition-[width] duration-200`}>
-      <div className="flex h-14 items-center justify-between border-b border-border px-3 shrink-0">
-        <Link href="/dashboard" onClick={onClose} className="min-w-0">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shrink-0">
-              <NotebookPen className="h-4 w-4" />
-            </div>
-            {!collapsed && (
-              <p className="truncate text-sm font-semibold text-primary">TaskFlow</p>
-            )}
-          </div>
-        </Link>
-      </div>
-
+    <aside className={`flex h-full ${collapsed ? 'w-14' : 'w-60'} flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-200`}>
       <div className="flex-1 overflow-y-auto overflow-x-hidden">
-        <nav className={`${collapsed ? 'p-2 space-y-1' : 'space-y-3 p-3'}`}>
-          <div className="space-y-1">
+        <nav aria-label="Main" className={`${collapsed ? 'p-2 space-y-1' : 'space-y-4 px-2 py-3'}`}>
+          <div className="space-y-0.5">
             {filteredPrimaryNav.map((item) => (
               <SidebarLink
                 key={item.href}
@@ -247,13 +225,14 @@ export default function Sidebar({
 
           {!collapsed && (
             <div>
-              <div className="mb-1 flex items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-0.5 flex items-center justify-between rounded px-2 py-1 text-xs font-semibold text-muted-foreground">
                 <span>Spaces</span>
                 <Dialog open={newSpaceOpen} onOpenChange={setNewSpaceOpen}>
                   <DialogTrigger asChild>
                     <button
-                      className="rounded-md p-1 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                       title="Create space"
+                      aria-label="Create space"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -389,19 +368,6 @@ export default function Sidebar({
         </nav>
       </div>
 
-      {/* Collapse toggle footer */}
-      {onToggleCollapse && (
-        <div className="border-t border-border p-2 hidden md:block">
-          <button
-            onClick={onToggleCollapse}
-            className={`flex items-center ${collapsed ? 'justify-center w-full' : 'justify-start gap-2 px-2'} py-1.5 rounded-md text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors text-xs w-full`}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            {!collapsed && <span>Collapse</span>}
-          </button>
-        </div>
-      )}
     </aside>
   );
 }
@@ -430,12 +396,13 @@ function SidebarSection({
     <div>
       <button
         onClick={onToggle}
-        className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:bg-muted/40"
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-xs font-semibold text-muted-foreground hover:bg-muted"
       >
+        {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         {label}
-        {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </button>
-      {expanded && <div className="mt-1 space-y-1">{children}</div>}
+      {expanded && <div className="mt-0.5 space-y-0.5">{children}</div>}
     </div>
   );
 }
@@ -453,17 +420,17 @@ function SidebarLink({
 }) {
   const Icon = item.icon;
   const active = isActivePath(pathname, item.href);
-  const accent = ACCENT_CLASSES[item.accent];
 
   const content = (
     <div
-      className={`flex items-center ${collapsed ? 'justify-center h-9 w-9 mx-auto' : 'gap-2.5 px-2.5 py-2'} rounded-lg text-sm transition-colors ${
+      className={`relative flex items-center ${collapsed ? 'justify-center h-8 w-8 mx-auto' : 'gap-2.5 h-8 px-2'} rounded text-sm transition-colors ${
         active
-          ? `${accent.bgSoft} ${accent.text} font-medium`
-          : `text-muted-foreground hover:bg-muted/50 hover:text-foreground`
+          ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
+          : 'text-sidebar-foreground hover:bg-muted hover:text-foreground'
       }`}
     >
-      <Icon className={`h-4 w-4 shrink-0 ${active ? accent.icon : accent.icon + ' opacity-70 group-hover:opacity-100'}`} />
+      {active && !collapsed && <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-primary" />}
+      <Icon className="h-4 w-4 shrink-0" />
       {!collapsed && <span className="truncate">{item.name}</span>}
     </div>
   );
@@ -484,7 +451,7 @@ function SidebarLink({
   }
 
   return (
-    <Link href={item.href} onClick={onClose} className="group block">
+    <Link href={item.href} onClick={onClose} aria-current={active ? 'page' : undefined} className="block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       {content}
     </Link>
   );
@@ -504,18 +471,19 @@ function OrgSpacesTree({
   const { data: spaces = [] } = useGetOrgSpacesQuery(org.id, { skip: !expanded });
 
   return (
-    <div className="rounded-xl border border-transparent hover:border-border">
+    <div>
       <button
         onClick={onToggle}
-        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm text-foreground hover:bg-muted/40"
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-2 rounded h-8 px-2 text-left text-sm text-sidebar-foreground hover:bg-muted hover:text-foreground"
       >
         {expanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-        <Building2 className="h-4 w-4 text-sky-500" />
+        <Building2 className="h-4 w-4" />
         <span className="truncate">{org.name}</span>
       </button>
 
       {expanded && (
-        <div className="space-y-1 px-3 pb-2">
+        <div className="space-y-0.5 pl-6 pb-1">
           {spaces.length === 0 ? (
             <p className="px-3 py-1 text-xs text-muted-foreground">No spaces yet</p>
           ) : (
@@ -524,14 +492,14 @@ function OrgSpacesTree({
               return (
                 <Link key={space.id} href={`/spaces/${space.id}`}>
                   <div
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ${
+                    className={`flex items-center gap-2 rounded h-8 px-2 text-sm transition-colors ${
                       active
-                        ? 'bg-primary/10 text-primary'
-                        : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground'
+                        ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
+                        : 'text-sidebar-foreground hover:bg-muted hover:text-foreground'
                     }`}
                   >
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="h-3 w-3 rounded-sm"
                       style={{ backgroundColor: space.color || '#2563eb' }}
                     />
                     <span className="truncate">{space.name}</span>

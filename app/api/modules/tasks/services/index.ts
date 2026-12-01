@@ -1,7 +1,7 @@
 import { TaskStatus, TaskPriority } from '@prisma/client';
 import { prisma } from '@/lib/db/client';
 import { requireOrgAdmin, requireNonGuest, assertIssueTypeInOrg } from '@/lib/guards/org-guard';
-import { requireSpaceAccess, requireTaskWrite } from '@/lib/guards/space-guard';
+import { canAccessSpace, requireSpaceAccess, requireTaskWrite } from '@/lib/guards/space-guard';
 import { HttpError } from '@/lib/api-response';
 import { notifyTaskAssigned, notifyTaskAssignedToMany, notifyTaskOverdue, notifyTaskUpdated } from '@/app/api/modules/notifications/services';
 import { sendEmail, buildTaskAssignedEmail, buildTaskOverdueEmail } from '@/lib/email';
@@ -10,8 +10,14 @@ import * as taskModel from '../models';
 import { CreateTaskDTO, UpdateTaskDTO, AssignTaskDTO, MoveTaskDTO, ListUserTasksQuery } from '../types';
 import { logAudit } from '@/lib/audit';
 import { publishEvent } from '@/lib/redis-pubsub';
+import { fireAutomations } from '@/app/api/modules/automations/engine';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+// Space-wide fan-outs and the reminder sweep send one email after another, paced for the provider's rate limit.
+const EMAIL_PACE_MS = 250;
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 
 async function sendAssignmentEmail(assigneeId: string, task: any, assignerName: string) {
   const assignee = await prisma.user.findUnique({
@@ -19,7 +25,10 @@ async function sendAssignmentEmail(assigneeId: string, task: any, assignerName: 
     select: { name: true, email: true },
   });
   if (!assignee?.email) return;
+  await emailAssignment(assignee, task, assignerName);
+}
 
+async function emailAssignment(assignee: { name: string | null; email: string }, task: any, assignerName: string) {
   const { subject, html } = buildTaskAssignedEmail({
     assigneeName: assignee.name || assignee.email,
     taskTitle: task.title,
@@ -30,15 +39,13 @@ async function sendAssignmentEmail(assigneeId: string, task: any, assignerName: 
     dueDate: task.dueDate,
     description: task.description,
   });
-
-  sendEmail({ to: assignee.email, subject, html }).catch((err) =>
+  await sendEmail({ to: assignee.email, subject, html }).catch((err) =>
     console.error(`[task-email] assignment email failed for ${assignee.email}:`, err?.message || err),
   );
 }
 
-async function sendOverdueEmail(recipient: { id: string; name: string | null; email: string }, task: any, scopeLabel?: string) {
-  if (!recipient.email) return;
-
+/** Throws if the email provider rejects the send, so the caller can retry later. */
+async function sendOverdueEmail(recipient: { name: string | null; email: string }, task: OverdueTask, scopeLabel?: string) {
   const { subject, html } = buildTaskOverdueEmail({
     recipientName: recipient.name || recipient.email,
     taskTitle: task.title,
@@ -48,9 +55,10 @@ async function sendOverdueEmail(recipient: { id: string; name: string | null; em
     description: task.description,
     scopeLabel,
   });
-
-  sendEmail({ to: recipient.email, subject, html }).catch(() => {});
+  await sendEmail({ to: recipient.email, subject, html });
 }
+
+type OverdueTask = Awaited<ReturnType<typeof taskModel.findOverdueTaskCandidates>>[number];
 
 async function getProjectScope(projectId: string): Promise<{ orgId: string; spaceId: string }> {
   const project = await prisma.project.findUnique({
@@ -77,6 +85,7 @@ async function getSpaceMemberIds(spaceId: string) {
   return members.map((m) => m.userId);
 }
 
+/** Runs in the background (callers don't await): one paced email per space member, using the rows already loaded. */
 async function emailSpaceAssignmentFanout(spaceId: string, task: any, assignerName: string, excludeUserId: string) {
   const members = await prisma.spaceMember.findMany({
     where: { spaceId, userId: { not: excludeUserId } },
@@ -84,9 +93,26 @@ async function emailSpaceAssignmentFanout(spaceId: string, task: any, assignerNa
   });
   for (const m of members) {
     if (!m.user.email) continue;
-    sendAssignmentEmail(m.user.id, task, assignerName).catch((err) =>
-      console.error(`[task-email] space-assignment email failed for ${m.user.email}:`, err?.message || err),
-    );
+    await emailAssignment(m.user, task, assignerName);
+    await pause(EMAIL_PACE_MS);
+  }
+}
+
+/**
+ * Epic hierarchy rules (two levels, like epic -> story):
+ * parent is in the same org, is not the task itself, has no parent of its own,
+ * and a task that already has children cannot be given a parent. That also rules out cycles.
+ */
+export async function assertValidParent(userId: string, parentId: string | null | undefined, orgId: string, taskId?: string) {
+  if (!parentId) return;
+  if (parentId === taskId) throw new HttpError('A work item cannot be its own parent', 400);
+  const parent = await taskModel.findHierarchyInfo(parentId);
+  if (!parent || parent.project.space.organizationId !== orgId) throw new HttpError('Parent work item not found', 404);
+  await requireSpaceAccess(userId, parent.project.spaceId);
+  if (parent.parentId) throw new HttpError('The parent already has a parent; only two levels are allowed', 400);
+  if (taskId) {
+    const self = await taskModel.findHierarchyInfo(taskId);
+    if (self && self._count.children > 0) throw new HttpError('A work item with children cannot have a parent', 400);
   }
 }
 
@@ -97,6 +123,7 @@ export async function createTask(userId: string, dto: CreateTaskDTO) {
   // Same rule as updateTask: creating straight into REJECTED must not bypass it.
   if (dto.status === 'REJECTED') await requireOrgAdmin(userId, orgId);
   await assertIssueTypeInOrg(dto.issueTypeId, orgId);
+  await assertValidParent(userId, dto.parentId, orgId);
 
   const task = await taskModel.createTask({
     title: dto.title,
@@ -108,6 +135,7 @@ export async function createTask(userId: string, dto: CreateTaskDTO) {
     projectId: dto.projectId,
     createdById: userId,
     issueTypeId: dto.issueTypeId,
+    parentId: dto.parentId,
   });
 
   if (dto.assignToSpace) {
@@ -127,7 +155,7 @@ export async function createTask(userId: string, dto: CreateTaskDTO) {
         taskLink: `/projects/${task.projectId}/tasks/${task.id}`,
         spaceName: task.project.space.name,
       }).catch(() => {});
-      emailSpaceAssignmentFanout(spaceId, task, assignerName, userId);
+      emailSpaceAssignmentFanout(spaceId, task, assignerName, userId).catch((err) => console.error('[task-email] space fan-out failed:', err?.message || err));
     }
 
     logAudit({
@@ -137,6 +165,8 @@ export async function createTask(userId: string, dto: CreateTaskDTO) {
       taskId: task.id,
     });
     publishEvent(`events:project:${dto.projectId}`, { type: 'TASK_CREATED', tags: ['Tasks'], ids: [`project-${dto.projectId}`] }).catch(() => {});
+    fireAutomations({ trigger: 'TASK_CREATED', organizationId: orgId, taskId: task.id });
+    fireAutomations({ trigger: 'TASK_ASSIGNED', organizationId: orgId, taskId: task.id });
     return task;
   }
 
@@ -148,35 +178,39 @@ export async function createTask(userId: string, dto: CreateTaskDTO) {
     });
     const assignerName = assigner?.name || assigner?.email || 'Someone';
 
-    for (const assigneeId of dto.assigneeIds) {
-      try {
-        await requireSpaceAccess(assigneeId, spaceId);
-        await taskModel.assignUser(task.id, assigneeId);
+    // Users without access to this space are skipped; any other failure (e.g. the database) surfaces.
+    const requested = [...new Set(dto.assigneeIds)];
+    const access = await Promise.all(requested.map((id) => canAccessSpace(id, spaceId)));
+    const allowedIds = requested.filter((_, i) => access[i]);
+    await prisma.taskAssignment.createMany({
+      data: allowedIds.map((assigneeId) => ({ taskId: task.id, userId: assigneeId })),
+      skipDuplicates: true,
+    });
 
-        if (assigneeId !== userId) {
-          notifyTaskAssigned({
-            assigneeId,
-            taskTitle: task.title,
-            projectName: task.project.name,
-            assignedByName: assignerName,
-            taskLink: `/projects/${task.projectId}/tasks/${task.id}`,
-          }).catch(() => {});
-          sendAssignmentEmail(assigneeId, task, assignerName).catch(() => {});
-        }
-      } catch {
-        // Skip users who aren't members of this space
-      }
+    for (const assigneeId of allowedIds) {
+      if (assigneeId === userId) continue;
+      notifyTaskAssigned({
+        assigneeId,
+        taskTitle: task.title,
+        projectName: task.project.name,
+        assignedByName: assignerName,
+        taskLink: `/projects/${task.projectId}/tasks/${task.id}`,
+      }).catch(() => {});
+      sendAssignmentEmail(assigneeId, task, assignerName).catch(() => {});
     }
 
     // Re-fetch task with assignments
     const updated = await taskModel.findTaskById(task.id);
     logAudit({ userId, organizationId: orgId, description: `created task "${task.title}"`, taskId: task.id });
     publishEvent(`events:project:${dto.projectId}`, { type: 'TASK_CREATED', tags: ['Tasks'], ids: [`project-${dto.projectId}`] }).catch(() => {});
+    fireAutomations({ trigger: 'TASK_CREATED', organizationId: orgId, taskId: task.id });
+    if (allowedIds.length) fireAutomations({ trigger: 'TASK_ASSIGNED', organizationId: orgId, taskId: task.id });
     if (updated) return updated;
   }
 
   logAudit({ userId, organizationId: orgId, description: `created task "${task.title}"`, taskId: task.id });
   publishEvent(`events:project:${dto.projectId}`, { type: 'TASK_CREATED', tags: ['Tasks'], ids: [`project-${dto.projectId}`] }).catch(() => {});
+  fireAutomations({ trigger: 'TASK_CREATED', organizationId: orgId, taskId: task.id });
   return task;
 }
 
@@ -277,6 +311,7 @@ export async function toggleAssignment(taskId: string, userId: string, dto: Assi
 
   logAudit({ userId, organizationId: orgId, description: `assigned a member to "${task.title}"`, taskId });
   publishEvent(`events:project:${task.projectId}`, { type: 'TASK_UPDATED', tags: ['Tasks'], ids: [taskId, `project-${task.projectId}`] }).catch(() => {});
+  fireAutomations({ trigger: 'TASK_ASSIGNED', organizationId: orgId, taskId });
   return { assigned: true, userId: targetUserId, user: assignment.user };
 }
 
@@ -370,6 +405,7 @@ export async function assignUsers(taskId: string, userId: string, userIds: strin
     tags: ['Tasks'],
     ids: [taskId, `project-${task.projectId}`],
   }).catch(() => {});
+  if (assignableIds.length) fireAutomations({ trigger: 'TASK_ASSIGNED', organizationId: orgId, taskId });
 
   return { assigned: true, userIds: assignableIds, users };
 }
@@ -388,6 +424,7 @@ export async function updateTask(taskId: string, userId: string, dto: UpdateTask
     await requireOrgAdmin(userId, orgId);
   }
   await assertIssueTypeInOrg(dto.issueTypeId, orgId);
+  await assertValidParent(userId, dto.parentId, orgId, taskId);
 
   const updateData: any = {
     title: dto.title,
@@ -397,6 +434,7 @@ export async function updateTask(taskId: string, userId: string, dto: UpdateTask
     assignToSpace: dto.assignToSpace,
     dueDate: dto.dueDate !== undefined ? (dto.dueDate ? new Date(dto.dueDate) : null) : undefined,
     issueTypeId: dto.issueTypeId !== undefined ? (dto.issueTypeId || null) : undefined,
+    parentId: dto.parentId !== undefined ? (dto.parentId || null) : undefined,
   };
 
   // Set or clear rejection reason
@@ -412,6 +450,7 @@ export async function updateTask(taskId: string, userId: string, dto: UpdateTask
   // Audit log
   let auditDesc = `updated task "${task.title}"`;
   if (dto.status) auditDesc = `changed status of "${task.title}" to ${dto.status}`;
+  else if (dto.parentId !== undefined) auditDesc = dto.parentId ? `set the parent of "${task.title}"` : `removed the parent of "${task.title}"`;
   else if (dto.priority) auditDesc = `changed priority of "${task.title}" to ${dto.priority}`;
   else if (dto.assignToSpace === true) auditDesc = `assigned "${task.title}" to the whole ${task.project.space.name} space`;
   else if (dto.assignToSpace === false && task.assignToSpace) auditDesc = `removed whole-space assignment from "${task.title}"`;
@@ -440,7 +479,7 @@ export async function updateTask(taskId: string, userId: string, dto: UpdateTask
         taskLink: `/projects/${task.projectId}/tasks/${taskId}`,
         spaceName: task.project.space.name,
       }).catch(() => {});
-      emailSpaceAssignmentFanout(spaceId, task, updaterName, userId);
+      emailSpaceAssignmentFanout(spaceId, task, updaterName, userId).catch((err) => console.error('[task-email] space fan-out failed:', err?.message || err));
     }
   } else if (notifyIds.length > 0) {
     const updater = await prisma.user.findUnique({
@@ -470,11 +509,15 @@ export async function updateTask(taskId: string, userId: string, dto: UpdateTask
     projectId: task.projectId,
   }).catch(() => {});
 
+  fireAutomations({ trigger: 'TASK_UPDATED', organizationId: orgId, taskId });
+  if (dto.status && dto.status !== task.status) fireAutomations({ trigger: 'TASK_STATUS_CHANGED', organizationId: orgId, taskId });
+  if (dto.assignToSpace === true && !task.assignToSpace) fireAutomations({ trigger: 'TASK_ASSIGNED', organizationId: orgId, taskId });
+
   return updated;
 }
 
 export async function moveTask(taskId: string, userId: string, dto: MoveTaskDTO) {
-  const { projectId } = await requireTaskWrite(userId, taskId);
+  const { projectId, organizationId } = await requireTaskWrite(userId, taskId);
 
   if (dto.boardColumnId) {
     const column = await prisma.boardColumn.findFirst({
@@ -483,14 +526,16 @@ export async function moveTask(taskId: string, userId: string, dto: MoveTaskDTO)
     });
     if (!column) throw new HttpError('Board column not found', 404);
   }
-
-  // Status goes through updateTask so the admin-only REJECTED rule, audit log and notifications stay in one place.
-  if (dto.status) await updateTask(taskId, userId, { status: dto.status });
+  // Refuse up front, so a rejected status change never leaves a half-done move behind.
+  if (dto.status === 'REJECTED') await requireOrgAdmin(userId, organizationId);
 
   const moved = await taskModel.moveTask(taskId, {
     boardPosition: dto.position,
     boardColumnId: dto.boardColumnId,
   });
+
+  // Status goes through updateTask so the audit log, notifications and the live event stay in one place.
+  if (dto.status) return updateTask(taskId, userId, { status: dto.status });
 
   publishEvent(`events:project:${projectId}`, {
     type: 'TASK_UPDATED',
@@ -498,6 +543,7 @@ export async function moveTask(taskId: string, userId: string, dto: MoveTaskDTO)
     ids: [taskId, `project-${projectId}`],
     projectId,
   }).catch(() => {});
+  fireAutomations({ trigger: 'TASK_UPDATED', organizationId, taskId });
 
   return moved;
 }
@@ -505,63 +551,62 @@ export async function moveTask(taskId: string, userId: string, dto: MoveTaskDTO)
 export async function sendOverdueReminders() {
   const now = new Date();
   const candidateTasks = await taskModel.findOverdueTaskCandidates(now);
-  let remindersSent = 0;
 
+  // Work out every (task, recipient, local day) that is due a reminder, then drop the ones already sent
+  // with a single query, instead of a failing insert per pair on every run.
+  const due: { task: OverdueTask; recipient: { id: string; name: string | null; email: string }; sentOnDate: string }[] = [];
   for (const task of candidateTasks) {
     if (!task.dueDate) continue;
-
+    const dueCalendarDate = getCalendarDateFromDueDate(task.dueDate);
     const recipients = task.assignToSpace
       ? task.project.space.members.map((member) => member.user)
       : task.assignments.map((assignment) => assignment.user);
-
-    const dedupedRecipients = recipients.filter(
-      (recipient, index, list) => recipient.email && list.findIndex((item) => item.id === recipient.id) === index
-    );
-
-    if (dedupedRecipients.length === 0) {
-      continue;
-    }
-
-    const scopeLabel = task.assignToSpace ? `${task.project.space.name} space` : null;
-    const dueCalendarDate = getCalendarDateFromDueDate(task.dueDate);
-    const recipientsToEmail: typeof dedupedRecipients = [];
-
-    for (const recipient of dedupedRecipients) {
-      const tz = recipient.timezone || 'UTC';
-      const todayInRecipientTz = getCalendarDateInTimezone(now, tz);
-
+    const seen = new Set<string>();
+    for (const recipient of recipients) {
+      if (!recipient.email || seen.has(recipient.id)) continue;
+      seen.add(recipient.id);
+      const today = getCalendarDateInTimezone(now, recipient.timezone || 'UTC');
       // Not overdue yet in this recipient's local calendar
-      if (dueCalendarDate >= todayInRecipientTz) continue;
-
-      // Atomically claim the per-(task, user, day) slot. Lose the race → skip.
-      const claimed = await taskModel.recordOverdueReminderSent({
-        taskId: task.id,
-        userId: recipient.id,
-        sentOnDate: todayInRecipientTz,
-      });
-      if (!claimed) continue;
-
-      recipientsToEmail.push(recipient);
-    }
-
-    if (recipientsToEmail.length === 0) continue;
-
-    await notifyTaskOverdue({
-      userIds: recipientsToEmail.map((recipient) => recipient.id),
-      taskTitle: task.title,
-      projectName: task.project.name,
-      taskLink: `/projects/${task.projectId}/tasks/${task.id}`,
-      scopeLabel: scopeLabel ?? undefined,
-    }).catch(() => {});
-
-    for (const recipient of recipientsToEmail) {
-      await sendOverdueEmail(recipient, task, scopeLabel ?? undefined);
-      remindersSent += 1;
+      if (dueCalendarDate >= today) continue;
+      due.push({ task, recipient, sentOnDate: today });
     }
   }
 
-  return {
-    tasksChecked: candidateTasks.length,
-    remindersSent,
-  };
+  const sent = await taskModel.findSentOverdueReminders(
+    [...new Set(due.map((d) => d.task.id))],
+    [...new Set(due.map((d) => d.sentOnDate))],
+  );
+
+  let remindersSent = 0;
+  const notifiedByTask = new Map<string, string[]>();
+  for (const { task, recipient, sentOnDate } of due) {
+    if (sent.has(`${task.id}:${recipient.id}:${sentOnDate}`)) continue;
+    const claim = { taskId: task.id, userId: recipient.id, sentOnDate };
+    // Atomic claim: if another run got here first, skip.
+    if (!(await taskModel.recordOverdueReminderSent(claim))) continue;
+    try {
+      await sendOverdueEmail(recipient, task, task.assignToSpace ? `${task.project.space.name} space` : undefined);
+    } catch {
+      // Release so the next run retries; the in-app notice waits for a successful email too.
+      await taskModel.releaseOverdueReminder(claim);
+      continue;
+    }
+    remindersSent += 1;
+    notifiedByTask.set(task.id, [...(notifiedByTask.get(task.id) ?? []), recipient.id]);
+    await pause(EMAIL_PACE_MS);
+  }
+
+  for (const task of candidateTasks) {
+    const userIds = notifiedByTask.get(task.id);
+    if (!userIds) continue;
+    await notifyTaskOverdue({
+      userIds,
+      taskTitle: task.title,
+      projectName: task.project.name,
+      taskLink: `/projects/${task.projectId}/tasks/${task.id}`,
+      scopeLabel: task.assignToSpace ? `${task.project.space.name} space` : undefined,
+    }).catch((err) => console.error('[overdue] in-app notification failed:', err?.message || err));
+  }
+
+  return { tasksChecked: candidateTasks.length, remindersSent };
 }

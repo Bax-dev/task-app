@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { isOverdue } from '@/lib/dashboard-gadgets';
 import {
   Filter, Loader2, Search, Globe, Lock,
   RotateCcw, CheckCircle2, Save, Pencil, Trash2,
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useGetUserTasksQuery } from '@/store/api';
 import type { Task } from '@/types/task';
+import { PRIORITY_HEX, PRIORITY_LABELS, STATUS_HEX, STATUS_LABELS } from '@/lib/task-styles';
 
 // ─── Constants ───
 
@@ -21,36 +23,6 @@ const DUE_DATE_OPTIONS = [
   { value: 'this_week', label: 'This Week' },
   { value: 'no_date', label: 'No Date' },
 ] as const;
-
-const STATUS_COLORS: Record<string, string> = {
-  TODO: '#6366f1',
-  IN_PROGRESS: '#f59e0b',
-  DONE: '#22c55e',
-  REJECTED: '#ef4444',
-  CANCELLED: '#94a3b8',
-};
-
-const PRIORITY_COLORS: Record<string, string> = {
-  LOW: '#3b82f6',
-  MEDIUM: '#f59e0b',
-  HIGH: '#f97316',
-  URGENT: '#ef4444',
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  TODO: 'Todo',
-  IN_PROGRESS: 'In Progress',
-  DONE: 'Done',
-  REJECTED: 'Rejected',
-  CANCELLED: 'Cancelled',
-};
-
-const PRIORITY_LABELS: Record<string, string> = {
-  LOW: 'Low',
-  MEDIUM: 'Medium',
-  HIGH: 'High',
-  URGENT: 'Urgent',
-};
 
 // ─── Helpers ───
 
@@ -81,7 +53,7 @@ function formatDate(dateStr: string | null): string {
 // ─── Badge Components ───
 
 function StatusBadge({ status }: { status: string }) {
-  const color = STATUS_COLORS[status] || '#94a3b8';
+  const color = STATUS_HEX[status] || '#94a3b8';
   return (
     <span
       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
@@ -93,7 +65,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function PriorityBadge({ priority }: { priority: string }) {
-  const color = PRIORITY_COLORS[priority] || '#94a3b8';
+  const color = PRIORITY_HEX[priority] || '#94a3b8';
   return (
     <span
       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium"
@@ -217,9 +189,7 @@ export default function SavedFilterRead({
       if (filterStatus.length > 0 && !filterStatus.includes(task.status)) return false;
       if (filterPriority.length > 0 && !filterPriority.includes(task.priority)) return false;
 
-      if (filterDueDate === 'overdue') {
-        if (!task.dueDate || new Date(task.dueDate) >= new Date()) return false;
-      }
+      if (filterDueDate === 'overdue' && !isOverdue(task)) return false;
       if (filterDueDate === 'today') {
         if (!task.dueDate || !isToday(new Date(task.dueDate))) return false;
       }
@@ -383,7 +353,7 @@ export default function SavedFilterRead({
                     key={s}
                     label={STATUS_LABELS[s]}
                     active={filterStatus.includes(s)}
-                    color={STATUS_COLORS[s]}
+                    color={STATUS_HEX[s]}
                     onClick={() => toggleStatus(s)}
                   />
                 ))}
@@ -399,7 +369,7 @@ export default function SavedFilterRead({
                     key={p}
                     label={PRIORITY_LABELS[p]}
                     active={filterPriority.includes(p)}
-                    color={PRIORITY_COLORS[p]}
+                    color={PRIORITY_HEX[p]}
                     onClick={() => togglePriority(p)}
                   />
                 ))}
@@ -487,7 +457,7 @@ export default function SavedFilterRead({
                       <td className="px-4 py-2.5 hidden sm:table-cell">
                         <span
                           className={`text-xs ${
-                            task.dueDate && new Date(task.dueDate) < new Date()
+                            isOverdue(task)
                               ? 'text-destructive font-medium'
                               : 'text-muted-foreground'
                           }`}

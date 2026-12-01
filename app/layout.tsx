@@ -1,15 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono, Raleway, Space_Grotesk, Fraunces } from 'next/font/google';
+import { IBM_Plex_Mono } from 'next/font/google';
 import { Toaster } from 'sonner';
 import StoreProvider from '@/store/provider';
 import { ThemeProvider } from '@/components/theme-provider';
+import PreferencesSync from '@/components/PreferencesSync';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
-const raleway = Raleway({ subsets: ['latin'], variable: '--font-raleway' });
-const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-display', weight: ['400', '500', '600', '700'] });
-const fraunces = Fraunces({ subsets: ['latin'], variable: '--font-serif', weight: ['400', '500', '600', '700'], style: ['normal', 'italic'] });
+const plexMono = IBM_Plex_Mono({ subsets: ['latin'], variable: '--font-mono', weight: ['400', '500'] });
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
@@ -24,6 +21,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
+  applicationName: 'TaskFlow',
+  category: 'productivity',
   title: {
     default: 'TaskFlow - Project Management & Team Collaboration Platform',
     template: '%s | TaskFlow',
@@ -64,25 +63,12 @@ export const metadata: Metadata = {
     title: 'TaskFlow - Project Management & Team Collaboration Platform',
     description:
       'Organize tasks, track progress, and collaborate with your team in one powerful platform. Free to get started.',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'TaskFlow - Project Management Platform',
-      },
-    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'TaskFlow - Project Management & Team Collaboration',
     description:
       'Organize tasks, track progress, and collaborate with your team. Free to get started.',
-    images: ['/og-image.png'],
-  },
-  icons: {
-    icon: '/logo.png',
-    apple: '/logo.png',
   },
   manifest: '/manifest.json',
 };
@@ -95,15 +81,21 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="canonical" href={APP_URL} />
+        {/* First paint follows the device; the signed-in user's saved mode applies once preferences load. No browser storage. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark')",
+          }}
+        />
       </head>
-      <body className={`${inter.className} ${jetbrainsMono.variable} ${raleway.variable} ${spaceGrotesk.variable} ${fraunces.variable} antialiased`}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <StoreProvider>
+      <body className={`font-sans ${plexMono.variable} antialiased`}>
+        <StoreProvider>
+          <PreferencesSync />
+          <ThemeProvider>
             {children}
             <Toaster position="top-right" richColors />
-          </StoreProvider>
-        </ThemeProvider>
+          </ThemeProvider>
+        </StoreProvider>
       </body>
     </html>
   );

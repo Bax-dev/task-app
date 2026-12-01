@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { isOverdue } from '@/lib/dashboard-gadgets';
 import {
   Plus, LayoutGrid, Loader2, Trash2, Search, Columns,
   ArrowLeft, Calendar, AlertTriangle, ChevronRight, Users, Pencil, GripVertical,
@@ -13,6 +14,7 @@ import {
   useGetBoardQuery, useGetProjectTasksQuery, useMoveTaskMutation, useCreateTaskMutation,
 } from '@/store/api';
 import { computeBoardPosition, sortByBoardPosition } from '@/lib/board-position';
+import { PRIORITY_BADGE } from '@/lib/task-styles';
 import type { Task } from '@/types/task';
 import type { BoardColumn } from '@/types/board';
 import {
@@ -52,20 +54,13 @@ const COLUMN_STATUS_MAP: Record<string, string> = {
 
 const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'DONE', 'REJECTED', 'CANCELLED'];
 
+// Literal border classes (Tailwind can't see classes derived at runtime); hues match PRIORITY_DOT.
 const PRIORITY_COLORS: Record<string, string> = {
   URGENT: 'border-l-red-500',
   HIGH: 'border-l-orange-500',
-  MEDIUM: 'border-l-yellow-500',
-  LOW: 'border-l-blue-500',
+  MEDIUM: 'border-l-amber-500',
+  LOW: 'border-l-sky-500',
   NONE: 'border-l-muted',
-};
-
-const PRIORITY_BADGE_STYLES: Record<string, string> = {
-  URGENT: 'bg-red-500/15 text-red-600 border-red-500/30',
-  HIGH: 'bg-orange-500/15 text-orange-600 border-orange-500/30',
-  MEDIUM: 'bg-yellow-500/15 text-yellow-700 border-yellow-500/30',
-  LOW: 'bg-blue-500/15 text-blue-600 border-blue-500/30',
-  NONE: 'bg-muted text-muted-foreground border-border',
 };
 
 function resolveColumnStatus(columnName: string): string {
@@ -84,11 +79,6 @@ function getInitials(name: string | null | undefined, email?: string): string {
   return (email ?? '??').slice(0, 2).toUpperCase();
 }
 
-function isOverdue(dueDate: string | null): boolean {
-  if (!dueDate) return false;
-  return new Date(dueDate) < new Date(new Date().toDateString());
-}
-
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -103,9 +93,9 @@ function TaskCardContent({
   task: Task;
   isDragging?: boolean;
 }) {
-  const overdue = isOverdue(task.dueDate);
+  const overdue = isOverdue(task);
   const priorityBorder = PRIORITY_COLORS[task.priority] ?? PRIORITY_COLORS.NONE;
-  const priorityBadge = PRIORITY_BADGE_STYLES[task.priority] ?? PRIORITY_BADGE_STYLES.NONE;
+  const priorityBadge = PRIORITY_BADGE[task.priority] ?? 'bg-muted text-muted-foreground border-border';
 
   return (
     <div

@@ -22,14 +22,14 @@ export default function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-3">
           {eyebrow && <div>{eyebrow}</div>}
           <div>
-            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
             {description && (
-              <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 {description}
               </p>
             )}
@@ -37,7 +37,7 @@ export default function PageHeader({
           {meta.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               {meta.map((item) => (
-                <Badge key={item.label} variant="outline" className="gap-1.5 rounded-full px-3 py-1">
+                <Badge key={item.label} variant="outline" className="gap-1.5 rounded px-2 py-0.5">
                   <span className="text-foreground">{item.value}</span>
                   <span className="text-muted-foreground">{item.label}</span>
                 </Badge>

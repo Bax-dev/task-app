@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { isOverdue } from '@/lib/dashboard-gadgets';
 import {
   CheckCircle2,
   Clock,
@@ -24,21 +25,7 @@ import {
   Legend,
 } from 'recharts';
 import { useGetUserTasksQuery, useGetProjectsQuery, useGetOrganizationsQuery } from '@/store/api';
-
-const STATUS_COLORS: Record<string, string> = {
-  TODO: '#6366f1',
-  IN_PROGRESS: '#f59e0b',
-  DONE: '#22c55e',
-  REJECTED: '#ef4444',
-  CANCELLED: '#94a3b8',
-};
-
-const PRIORITY_COLORS: Record<string, string> = {
-  LOW: '#3b82f6',
-  MEDIUM: '#f59e0b',
-  HIGH: '#f97316',
-  URGENT: '#ef4444',
-};
+import { PRIORITY_HEX, STATUS_HEX } from '@/lib/task-styles';
 
 export default function ReportsPage() {
   const { data: tasks = [], isLoading: tasksLoading } = useGetUserTasksQuery();
@@ -51,10 +38,7 @@ export default function ReportsPage() {
     const total = tasks.length;
     const done = tasks.filter((t: any) => t.status === 'DONE').length;
     const inProgress = tasks.filter((t: any) => t.status === 'IN_PROGRESS').length;
-    const overdue = tasks.filter((t: any) => {
-      if (!t.dueDate) return false;
-      return new Date(t.dueDate) < new Date() && t.status !== 'DONE' && t.status !== 'CANCELLED';
-    }).length;
+    const overdue = tasks.filter((t: any) => isOverdue(t)).length;
     const completionRate = total > 0 ? Math.round((done / total) * 100) : 0;
 
     return { total, done, inProgress, overdue, completionRate };
@@ -68,7 +52,7 @@ export default function ReportsPage() {
     return Object.entries(counts).map(([name, value]) => ({
       name: name.replace('_', ' '),
       value,
-      color: STATUS_COLORS[name] || '#94a3b8',
+      color: STATUS_HEX[name] || '#94a3b8',
     }));
   }, [tasks]);
 
@@ -80,7 +64,7 @@ export default function ReportsPage() {
     return Object.entries(counts).map(([name, value]) => ({
       name,
       value,
-      color: PRIORITY_COLORS[name] || '#94a3b8',
+      color: PRIORITY_HEX[name] || '#94a3b8',
     }));
   }, [tasks]);
 

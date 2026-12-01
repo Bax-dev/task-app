@@ -1,18 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import CreateTaskForm, { getTaskSpaceOptions } from '@/components/tasks/CreateTaskForm';
+import { selectTaskPrefs, setTaskPrefs } from '@/store/slices/preferencesSlice';
+import { isOverdue as isTaskOverdue } from '@/lib/dashboard-gadgets';
+import { PRIORITY_BADGE, STATUS_DOT, STATUS_LABELS } from '@/lib/task-styles';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LoadMore } from '@/components/ui/load-more';
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -29,113 +31,32 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
-import {
   AlertCircle,
-  AtSign,
-  Bug,
-  Bookmark,
   CalendarClock,
   CheckCircle,
   Circle,
-  Layers,
   Loader2,
   Plus,
   Search,
-  Square,
-  Star,
-  Target,
-  Triangle,
   X,
   XCircle,
   Zap,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { ViewToggle } from '@/components/ui/view-toggle';
-import { Switch } from '@/components/ui/switch';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setView, selectView } from '@/store/slices/viewSlice';
 import { selectDueSoonEnabled } from '@/store/slices/preferencesSlice';
 import { toast } from 'sonner';
 import {
   useCreateTaskMutation,
-  useGetOrgIssueTypesQuery,
-  useGetOrgMembersQuery,
   useGetProjectsQuery,
   useGetUserTasksPageInfiniteQuery,
   useUpdateTaskMutation,
 } from '@/store/api';
-import AiTaskSuggestion from '@/components/ai/AiTaskSuggestion';
-import type { Member } from '@/types/organization';
-
-const ICON_MAP: Record<string, LucideIcon> = {
-  circle: Circle,
-  square: Square,
-  triangle: Triangle,
-  star: Star,
-  zap: Zap,
-  bug: Bug,
-  bookmark: Bookmark,
-  target: Target,
-  layers: Layers,
-};
-
-const TASK_PREFS_KEY = 'taskflow:task-page-prefs';
 
 type SortMode = 'due-soon' | 'urgent-first' | 'recently-updated' | 'alphabetical';
-
-type TaskPrefs = {
-  quickSpaceId?: string;
-  quickProjectId?: string;
-  createSpaceId?: string;
-  createProjectId?: string;
-};
-
-function getTaskSpaceOptions(projects: any[]) {
-  const spaces = new Map<
-    string,
-    {
-      id: string;
-      name: string;
-      organizationId: string;
-      organizationName?: string;
-    }
-  >();
-
-  projects.forEach((project: any) => {
-    if (!project.space?.id || spaces.has(project.space.id)) return;
-    spaces.set(project.space.id, {
-      id: project.space.id,
-      name: project.space.name,
-      organizationId: project.space.organizationId,
-      organizationName: project.space.organization?.name,
-    });
-  });
-
-  return Array.from(spaces.values()).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function loadTaskPrefs(): TaskPrefs {
-  if (typeof window === 'undefined') return {};
-  try {
-    return JSON.parse(window.localStorage.getItem(TASK_PREFS_KEY) || '{}');
-  } catch {
-    return {};
-  }
-}
-
-function saveTaskPrefs(nextPrefs: Partial<TaskPrefs>) {
-  if (typeof window === 'undefined') return;
-  const current = loadTaskPrefs();
-  window.localStorage.setItem(TASK_PREFS_KEY, JSON.stringify({ ...current, ...nextPrefs }));
-}
 
 export default function TasksPage() {
   const dispatch = useAppDispatch();
@@ -147,6 +68,15 @@ export default function TasksPage() {
     dueSoonEnabled ? 'due-soon' : 'recently-updated'
   );
   const [open, setOpen] = useState(false);
+
+  // The top bar's global "+ Create" lands here with ?create=1.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  useEffect(() => {
+    if (searchParams.get('create') !== '1') return;
+    setOpen(true);
+    router.replace('/tasks', { scroll: false });
+  }, [searchParams, router]);
   const [selectedAssignees, setSelectedAssignees] = useState<Set<string>>(new Set());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
 
@@ -201,11 +131,11 @@ export default function TasksPage() {
       groups[key].push(task);
     }
     return [
-      { key: 'TODO', label: 'To Do', tasks: groups.TODO, dot: 'bg-blue-500', icon: Circle },
-      { key: 'IN_PROGRESS', label: 'In Progress', tasks: groups.IN_PROGRESS, dot: 'bg-amber-500', icon: AlertCircle },
-      { key: 'DONE', label: 'Done', tasks: groups.DONE, dot: 'bg-green-500', icon: CheckCircle },
-      { key: 'REJECTED', label: 'Rejected', tasks: groups.REJECTED, dot: 'bg-red-500', icon: XCircle },
-      { key: 'CANCELLED', label: 'Cancelled', tasks: groups.CANCELLED, dot: 'bg-slate-400', icon: XCircle },
+      { key: 'TODO', label: STATUS_LABELS.TODO, tasks: groups.TODO, dot: STATUS_DOT.TODO, icon: Circle },
+      { key: 'IN_PROGRESS', label: STATUS_LABELS.IN_PROGRESS, tasks: groups.IN_PROGRESS, dot: STATUS_DOT.IN_PROGRESS, icon: AlertCircle },
+      { key: 'DONE', label: STATUS_LABELS.DONE, tasks: groups.DONE, dot: STATUS_DOT.DONE, icon: CheckCircle },
+      { key: 'REJECTED', label: STATUS_LABELS.REJECTED, tasks: groups.REJECTED, dot: STATUS_DOT.REJECTED, icon: XCircle },
+      { key: 'CANCELLED', label: STATUS_LABELS.CANCELLED, tasks: groups.CANCELLED, dot: STATUS_DOT.CANCELLED, icon: XCircle },
     ];
   }, [filteredByAssignee]);
 
@@ -230,13 +160,6 @@ export default function TasksPage() {
     (statusFilter !== 'ALL' ? 1 : 0) +
     (selectedAssignees.size > 0 ? 1 : 0) +
     (search.trim() ? 1 : 0);
-
-  const priorityColors: Record<string, string> = {
-    URGENT: 'bg-red-500/10 text-red-700 border-red-200 dark:text-red-300 dark:border-red-900',
-    HIGH: 'bg-orange-500/10 text-orange-700 border-orange-200 dark:text-orange-300 dark:border-orange-900',
-    MEDIUM: 'bg-blue-500/10 text-blue-700 border-blue-200 dark:text-blue-300 dark:border-blue-900',
-    LOW: 'bg-muted text-muted-foreground border-border',
-  };
 
   useEffect(() => {
     if (!dueSoonEnabled && sortMode === 'due-soon') {
@@ -338,10 +261,7 @@ export default function TasksPage() {
         {/* Compact header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
-              <CheckCircle className="h-4 w-4" />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">My Tasks</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">My Tasks</h1>
             <span className="text-xs text-muted-foreground tabular-nums">
               {totalCount}{selectedTaskIds.size > 0 ? ` · ${selectedTaskIds.size} selected` : ''}
             </span>
@@ -352,17 +272,11 @@ export default function TasksPage() {
               onViewChange={(mode) => dispatch(setView({ page: 'tasks', mode }))}
             />
             <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" className="gap-1.5 h-8">
-                  <Plus className="w-3.5 h-3.5" />
-                  New Task
-                </Button>
-              </DialogTrigger>
               <DialogContent className="max-w-xl max-h-[80vh] overflow-y-auto p-5">
                 <DialogHeader className="mb-1">
                   <DialogTitle className="text-base">Create a task</DialogTitle>
                 </DialogHeader>
-                <CreateTaskForm projects={projects} onCreated={() => setOpen(false)} />
+                <CreateTaskForm projects={projects} onCreated={() => setOpen(false)} onCancel={() => setOpen(false)} />
               </DialogContent>
             </Dialog>
           </div>
@@ -419,11 +333,11 @@ export default function TasksPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { key: 'ALL', label: 'All' },
-              { key: 'TODO', label: 'To Do', dot: 'bg-blue-500' },
-              { key: 'IN_PROGRESS', label: 'In Progress', dot: 'bg-amber-500' },
-              { key: 'DONE', label: 'Done', dot: 'bg-green-500' },
-              { key: 'REJECTED', label: 'Rejected', dot: 'bg-red-500' },
-              { key: 'CANCELLED', label: 'Cancelled', dot: 'bg-slate-400' },
+              { key: 'TODO', label: STATUS_LABELS.TODO, dot: STATUS_DOT.TODO },
+              { key: 'IN_PROGRESS', label: STATUS_LABELS.IN_PROGRESS, dot: STATUS_DOT.IN_PROGRESS },
+              { key: 'DONE', label: STATUS_LABELS.DONE, dot: STATUS_DOT.DONE },
+              { key: 'REJECTED', label: STATUS_LABELS.REJECTED, dot: STATUS_DOT.REJECTED },
+              { key: 'CANCELLED', label: STATUS_LABELS.CANCELLED, dot: STATUS_DOT.CANCELLED },
             ].map((filter) => (
               <button
                 key={filter.key}
@@ -534,7 +448,7 @@ export default function TasksPage() {
               key={section.key}
               section={section}
               view="grid"
-              priorityColors={priorityColors}
+              priorityColors={PRIORITY_BADGE}
               onStatusUpdate={handleStatusUpdate}
               selectedTaskIds={selectedTaskIds}
               onToggleTaskSelection={toggleTaskSelection}
@@ -548,7 +462,7 @@ export default function TasksPage() {
               key={section.key}
               section={section}
               view="list"
-              priorityColors={priorityColors}
+              priorityColors={PRIORITY_BADGE}
               onStatusUpdate={handleStatusUpdate}
               selectedTaskIds={selectedTaskIds}
               onToggleTaskSelection={toggleTaskSelection}
@@ -714,8 +628,7 @@ function TaskGridCard({
   selected: boolean;
   onToggleTaskSelection: (taskId: string) => void;
 }) {
-  const isOverdue =
-    task.dueDate && new Date(task.dueDate) < new Date() && task.status !== 'DONE';
+  const isOverdue = isTaskOverdue(task);
 
   return (
     <div
@@ -789,8 +702,7 @@ function TaskListRow({
   selected: boolean;
   onToggleTaskSelection: (taskId: string) => void;
 }) {
-  const isOverdue =
-    task.dueDate && new Date(task.dueDate) < new Date() && task.status !== 'DONE';
+  const isOverdue = isTaskOverdue(task);
 
   return (
     <tr className={`border-b border-border last:border-b-0 hover:bg-secondary/20 ${selected ? 'bg-primary/5' : ''}`}>
@@ -912,7 +824,8 @@ function QuickTaskAdd({
   onOpenFullForm: () => void;
 }) {
   const spaceOptions = useMemo(() => getTaskSpaceOptions(projects), [projects]);
-  const prefs = useMemo(() => loadTaskPrefs(), []);
+  const dispatch = useAppDispatch();
+  const prefs = useAppSelector(selectTaskPrefs);
   const [quickSpaceId, setQuickSpaceId] = useState(prefs.quickSpaceId || '');
   const [quickTitle, setQuickTitle] = useState('');
   const [quickProjectId, setQuickProjectId] = useState(prefs.quickProjectId || '');
@@ -933,8 +846,8 @@ function QuickTaskAdd({
   }, [filteredProjects, quickProjectId]);
 
   useEffect(() => {
-    saveTaskPrefs({ quickSpaceId, quickProjectId });
-  }, [quickProjectId, quickSpaceId]);
+    dispatch(setTaskPrefs({ quickSpaceId, quickProjectId }));
+  }, [quickProjectId, quickSpaceId, dispatch]);
 
   async function handleQuickCreate(event: React.FormEvent) {
     event.preventDefault();
@@ -1040,347 +953,3 @@ function QuickTaskAdd({
   );
 }
 
-function CreateTaskForm({
-  projects,
-  onCreated,
-}: {
-  projects: any[];
-  onCreated: () => void;
-}) {
-  const spaceOptions = useMemo(() => getTaskSpaceOptions(projects), [projects]);
-  const prefs = useMemo(() => loadTaskPrefs(), []);
-  const [spaceId, setSpaceId] = useState(prefs.createSpaceId || spaceOptions[0]?.id || '');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [projectId, setProjectId] = useState(prefs.createProjectId || '');
-  const [priority, setPriority] = useState('MEDIUM');
-  const [status, setStatus] = useState('TODO');
-  const [dueDate, setDueDate] = useState('');
-  const [issueTypeId, setIssueTypeId] = useState('');
-  const [assignToSpace, setAssignToSpace] = useState(false);
-  const [assignedUsers, setAssignedUsers] = useState<Member[]>([]);
-  const [assignSearch, setAssignSearch] = useState('');
-  const [showDropdown, setShowDropdown] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const [createTask, { isLoading }] = useCreateTaskMutation();
-
-  const spaceProjects = useMemo(
-    () => projects.filter((project: any) => project.spaceId === spaceId),
-    [projects, spaceId]
-  );
-
-  const selectedSpace = spaceOptions.find((space) => space.id === spaceId);
-  const selectedProject = projects.find((project: any) => project.id === projectId);
-  const orgId = selectedProject?.space?.organizationId || selectedSpace?.organizationId || '';
-  const { data: members = [] } = useGetOrgMembersQuery(orgId, { skip: !orgId });
-  const { data: issueTypes = [] } = useGetOrgIssueTypesQuery(orgId, { skip: !orgId });
-
-  // When space changes, auto-pick first project in that space.
-  useEffect(() => {
-    if (!spaceProjects.some((project: any) => project.id === projectId)) {
-      setProjectId(spaceProjects[0]?.id || '');
-    }
-  }, [spaceProjects, projectId]);
-
-  useEffect(() => {
-    saveTaskPrefs({ createSpaceId: spaceId, createProjectId: projectId });
-  }, [projectId, spaceId]);
-
-  useEffect(() => {
-    setAssignedUsers([]);
-    setAssignSearch('');
-    setIssueTypeId('');
-  }, [projectId]);
-
-  useEffect(() => {
-    function handleClick(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowDropdown(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
-  const filteredMembers = useMemo(() => {
-    const assignedIds = new Set(assignedUsers.map((user) => user.id));
-    const search = assignSearch.replace(/^@/, '').toLowerCase();
-    return members.filter(
-      (member: Member) =>
-        !assignedIds.has(member.id) &&
-        (member.name?.toLowerCase().includes(search) || member.email.toLowerCase().includes(search))
-    );
-  }, [members, assignedUsers, assignSearch]);
-
-  function handleAssignInput(value: string) {
-    setAssignSearch(value);
-    if (value.toLowerCase() === '@all') {
-      const assignedIds = new Set(assignedUsers.map((user) => user.id));
-      const newMembers = members.filter((member: Member) => !assignedIds.has(member.id));
-      setAssignedUsers([...assignedUsers, ...newMembers]);
-      setAssignSearch('');
-      setShowDropdown(false);
-      return;
-    }
-    setShowDropdown(value.length > 0);
-  }
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    try {
-      await createTask({
-        title,
-        description: description || undefined,
-        projectId,
-        priority,
-        status,
-        assignToSpace,
-        dueDate: dueDate ? new Date(dueDate).toISOString() : null,
-        assigneeIds:
-          !assignToSpace && assignedUsers.length > 0
-            ? assignedUsers.map((user) => user.id)
-            : undefined,
-        issueTypeId: issueTypeId || null,
-      }).unwrap();
-      toast.success('Task created');
-      onCreated();
-    } catch (error: any) {
-      toast.error(error?.data?.message || error?.message || 'Failed to create task');
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3 mt-1">
-      {/* Title */}
-      <div className="space-y-1.5">
-        <Input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="What should happen?"
-          required
-          disabled={isLoading}
-          autoFocus
-          className="text-base font-medium"
-        />
-      </div>
-
-      {/* Space selector + project chips (if >1 project in space) */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-        <Label className="text-xs font-medium text-muted-foreground shrink-0">Space</Label>
-        <Select value={spaceId} onValueChange={setSpaceId}>
-          <SelectTrigger className="h-8 w-auto min-w-[160px] border-0 bg-transparent shadow-none focus:ring-0">
-            <SelectValue placeholder="Pick a space" />
-          </SelectTrigger>
-          <SelectContent>
-            {spaceOptions.map((space) => (
-              <SelectItem key={space.id} value={space.id}>
-                {space.name}{space.organizationName ? ` · ${space.organizationName}` : ''}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {spaceProjects.length > 1 && (
-          <>
-            <span className="text-xs text-muted-foreground">/</span>
-            <div className="flex flex-wrap gap-1">
-              {spaceProjects.map((project: any) => {
-                const active = project.id === projectId;
-                return (
-                  <button
-                    key={project.id}
-                    type="button"
-                    onClick={() => setProjectId(project.id)}
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs transition-colors ${
-                      active
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-background text-muted-foreground hover:bg-accent'
-                    }`}
-                  >
-                    {project.name}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-        {spaceProjects.length === 1 && (
-          <>
-            <span className="text-xs text-muted-foreground">/</span>
-            <span className="text-xs font-medium text-foreground">{spaceProjects[0].name}</span>
-          </>
-        )}
-        {spaceId && spaceProjects.length === 0 && (
-          <span className="text-xs text-destructive">No projects in this space</span>
-        )}
-      </div>
-
-      {/* Assign @-search, always visible once project exists */}
-      {projectId && !assignToSpace && (
-        <div ref={dropdownRef} className="relative space-y-2">
-          <div className="flex flex-wrap gap-2">
-            {assignedUsers.map((user) => (
-              <button
-                key={user.id}
-                type="button"
-                onClick={() =>
-                  setAssignedUsers((prev) => prev.filter((member) => member.id !== user.id))
-                }
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-xs"
-              >
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">
-                  {(user.name?.[0] || user.email[0]).toUpperCase()}
-                </span>
-                {user.name || user.email}
-                <X className="h-3 w-3 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-          <div className="relative">
-            <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              value={assignSearch}
-              onChange={(event) => handleAssignInput(event.target.value)}
-              onFocus={() => setShowDropdown(assignSearch.length > 0)}
-              placeholder="Assign… type @ name, or @all for everyone"
-              className="pl-8 h-9"
-            />
-          </div>
-          {showDropdown && filteredMembers.length > 0 && (
-            <div className="absolute z-20 left-0 right-0 max-h-52 overflow-auto rounded-lg border border-border bg-popover p-1 shadow-lg">
-              {filteredMembers.map((member: Member) => (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() => {
-                    setAssignedUsers((prev) => [...prev, member]);
-                    setAssignSearch('');
-                    setShowDropdown(false);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left hover:bg-accent"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
-                    {(member.name?.[0] || member.email[0]).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-foreground">
-                      {member.name || member.email}
-                    </span>
-                    {member.name && (
-                      <span className="block truncate text-[11px] text-muted-foreground">
-                        {member.email}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Inline meta row */}
-      {projectId && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={priority} onValueChange={setPriority}>
-            <SelectTrigger className="h-8 w-auto min-w-[110px] text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="LOW">Low</SelectItem>
-              <SelectItem value="MEDIUM">Medium</SelectItem>
-              <SelectItem value="HIGH">High</SelectItem>
-              <SelectItem value="URGENT">Urgent</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="TODO">To Do</SelectItem>
-              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-            </SelectContent>
-          </Select>
-          <Input
-            type="date"
-            value={dueDate}
-            onChange={(event) => setDueDate(event.target.value)}
-            className="h-8 w-auto text-xs"
-            placeholder="Due"
-          />
-          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground ml-auto cursor-pointer">
-            <Switch checked={assignToSpace} onCheckedChange={setAssignToSpace} />
-            Whole space
-          </label>
-        </div>
-      )}
-
-      {/* Collapsible Description + Issue Type */}
-      {projectId && (
-        <Accordion type="multiple">
-          <AccordionItem value="more" className="border-b-0">
-            <AccordionTrigger className="py-2 text-xs text-muted-foreground hover:no-underline">
-              Description, issue type, and more
-            </AccordionTrigger>
-            <AccordionContent className="space-y-3 pt-1">
-              <AiTaskSuggestion
-                projectId={projectId}
-                onApply={(suggestion) => {
-                  setTitle(suggestion.title);
-                  setDescription(suggestion.description);
-                  if (['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(suggestion.priority)) {
-                    setPriority(suggestion.priority);
-                  }
-                }}
-              />
-              <Textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                placeholder="Add context, acceptance criteria, or links"
-                rows={3}
-                disabled={isLoading}
-              />
-              {issueTypes.length > 0 && (
-                <Select value={issueTypeId} onValueChange={setIssueTypeId}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Issue type (optional)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {issueTypes.map((issueType: any) => {
-                      const Icon = ICON_MAP[issueType.icon] || Circle;
-                      return (
-                        <SelectItem key={issueType.id} value={issueType.id}>
-                          <span className="flex items-center gap-2">
-                            <Icon className="h-3.5 w-3.5" style={{ color: issueType.color }} />
-                            {issueType.name}
-                          </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              )}
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      )}
-
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <Button type="button" variant="ghost" size="sm" onClick={onCreated} disabled={isLoading}>
-          Cancel
-        </Button>
-        <Button type="submit" size="sm" disabled={isLoading || !title.trim() || !projectId}>
-          {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Creating…
-            </>
-          ) : (
-            'Create task'
-          )}
-        </Button>
-      </div>
-    </form>
-  );
-}

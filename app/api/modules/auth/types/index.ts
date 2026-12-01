@@ -24,6 +24,8 @@ export const verifyOTPSchema = z.object({
   email: z.string().email('Invalid email address'),
   otp: z.string().length(6, 'OTP must be 6 digits'),
   purpose: z.enum(['forgot-password', 'verify-email']),
+  // Required for verify-email: proves the person confirming the inbox also chose this password.
+  password: z.string().min(1).max(200).optional(),
 });
 
 export const resetPasswordSchema = z.object({

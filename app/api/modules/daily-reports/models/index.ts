@@ -100,9 +100,19 @@ export async function findEnabledSchedules() {
   });
 }
 
-export async function markReminderSent(scheduleId: string, sentAt: Date) {
-  return prisma.dailyReportSchedule.update({
-    where: { id: scheduleId },
+/**
+ * Claims today's reminder for a schedule. Only succeeds if nobody else has claimed it since we read it
+ * (compare-and-set on lastReminderSentAt), so overlapping runs, restarts or a second scheduler can't double-send.
+ */
+export async function claimReminder(scheduleId: string, previous: Date | null, sentAt: Date): Promise<boolean> {
+  const { count } = await prisma.dailyReportSchedule.updateMany({
+    where: { id: scheduleId, lastReminderSentAt: previous },
     data: { lastReminderSentAt: sentAt },
   });
+  return count === 1;
+}
+
+export async function findSubmitterIds(organizationId: string, reportDate: Date) {
+  const rows = await prisma.dailyReport.findMany({ where: { organizationId, reportDate }, select: { createdById: true } });
+  return new Set(rows.map((r) => r.createdById));
 }

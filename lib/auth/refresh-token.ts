@@ -98,10 +98,6 @@ export async function verifyRefreshToken(token: string): Promise<RefreshTokenPay
   }
 }
 
-export async function revokeRefreshToken(userId: string, tokenHash: string): Promise<void> {
-  await redis.multi().del(tokenKey(tokenHash)).srem(userKey(userId), tokenHash).exec();
-}
-
 export async function revokeRefreshTokenValue(token: string): Promise<void> {
   await consumeRefreshToken(token);
 }

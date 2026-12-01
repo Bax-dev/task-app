@@ -1,5 +1,4 @@
 import { NextRequest } from 'next/server';
-import { v4 as uuid } from 'uuid';
 import { successResponse, errorResponse, unauthorizedResponse, HttpError } from '@/lib/api-response';
 import { requireAttachmentParentWrite } from '@/lib/guards/attachment-guard';
 import { authenticateRequest } from '@/lib/guards/auth-guard';
@@ -21,7 +20,7 @@ export async function POST(request: NextRequest) {
 
     // Unique key; the extension is user input, so keep it to a short alphanumeric suffix.
     const ext = (fileName.includes('.') ? fileName.split('.').pop()! : '').replace(/[^a-z0-9]/gi, '').slice(0, 10);
-    const fileKey = `uploads/${uuid()}${ext ? `.${ext}` : ''}`;
+    const fileKey = `uploads/${crypto.randomUUID()}${ext ? `.${ext}` : ''}`;
 
     const { uploadUrl, fileUrl } = await generatePresignedUploadUrl(fileKey, mimeType, fileSize);
 

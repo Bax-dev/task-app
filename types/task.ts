@@ -19,6 +19,11 @@ export interface Task {
   project?: { id: string; name: string; spaceId: string; space?: { id: string; name: string; organizationId: string; organization?: { slug: string } } };
   attachments?: { id: string; fileName: string; fileUrl: string; fileSize: number; mimeType: string }[];
   issueType?: { id: string; name: string; icon: string; color: string } | null;
+  parentId?: string | null;
+  parent?: { id: string; title: string; taskNumber: number; projectId: string; status: string } | null;
+  _count?: { children: number };
+  /** Only on the single-task endpoint. */
+  children?: { id: string; title: string; taskNumber: number; status: string; priority: string; projectId: string }[];
 }
 
 export interface CreateTaskDTO {

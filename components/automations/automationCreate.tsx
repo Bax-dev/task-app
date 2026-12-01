@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useCreateAutomationMutation } from '@/store/api';
+import RuleSettings, { compact, isConfigComplete, type RuleConfig } from './RuleSettings';
 
 const TRIGGERS: Record<string, { label: string; icon: string; color: string }> = {
   TASK_CREATED: { label: 'Task Created', icon: '\u{1F4CB}', color: 'bg-green-500/10 text-green-700 border-green-500/20' },
@@ -56,6 +57,8 @@ export default function AutomationCreate({
   const [newDescription, setNewDescription] = useState('');
   const [newTrigger, setNewTrigger] = useState('');
   const [newAction, setNewAction] = useState('');
+  const [config, setConfig] = useState<RuleConfig>({});
+  const [conditions, setConditions] = useState<RuleConfig>({});
 
   const [createAutomation, { isLoading: isCreating }] = useCreateAutomationMutation();
 
@@ -67,6 +70,8 @@ export default function AutomationCreate({
         description: newDescription,
         trigger: newTrigger,
         action: newAction,
+        actionConfig: compact(config),
+        conditions: Object.keys(compact(conditions)).length ? compact(conditions) : null,
       }).unwrap();
       toast.success('Automation created');
       onOpenChange(false);
@@ -74,6 +79,8 @@ export default function AutomationCreate({
       setNewDescription('');
       setNewTrigger('');
       setNewAction('');
+      setConfig({});
+      setConditions({});
     } catch (error: any) {
       toast.error(error?.data?.error || error?.data?.message || error?.message || 'Failed to create automation');
     }
@@ -134,7 +141,7 @@ export default function AutomationCreate({
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider w-12">
                 Then
               </span>
-              <Select value={newAction} onValueChange={setNewAction}>
+              <Select value={newAction} onValueChange={(v) => { setNewAction(v); setConfig({}); }}>
                 <SelectTrigger className="flex-1 h-8 text-xs rounded-full">
                   <SelectValue placeholder="Select action to perform..." />
                 </SelectTrigger>
@@ -148,6 +155,16 @@ export default function AutomationCreate({
                 </SelectContent>
               </Select>
             </div>
+            {newAction && (
+              <RuleSettings
+                orgId={organizationId}
+                action={newAction}
+                config={config}
+                onConfigChange={setConfig}
+                conditions={conditions}
+                onConditionsChange={setConditions}
+              />
+            )}
           </div>
           <div className="border-t border-border" />
           <div className="px-5 py-3 flex items-center justify-between">
@@ -157,7 +174,7 @@ export default function AutomationCreate({
             </div>
             <Button
               type="submit"
-              disabled={isCreating || !newName.trim() || !newTrigger || !newAction}
+              disabled={isCreating || !newName.trim() || !newTrigger || !newAction || !isConfigComplete(newAction, config)}
               size="sm"
               className="gap-1.5 px-5"
             >

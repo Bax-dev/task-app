@@ -76,26 +76,13 @@ import SideField from '@/components/tasks/SideField';
 import TaskComments from '@/components/tasks/TaskComments';
 import TaskIssueLinks from '@/components/tasks/TaskIssueLinks';
 import TaskCustomFields from '@/components/tasks/TaskCustomFields';
+import { ParentField, ChildItems } from '@/components/tasks/TaskHierarchy';
 import type { Member } from '@/types/organization';
+import { PRIORITY_BADGE, STATUS_DOT } from '@/lib/task-styles';
 
 const ICON_MAP: Record<string, LucideIcon> = {
   circle: Circle, square: Square, triangle: Triangle, star: Star,
   zap: Zap, bug: Bug, bookmark: Bookmark, flag: Flag, target: Target, layers: Layers,
-};
-
-const STATUS_COLORS: Record<string, string> = {
-  TODO: 'bg-blue-500',
-  IN_PROGRESS: 'bg-amber-500',
-  DONE: 'bg-green-500',
-  CANCELLED: 'bg-zinc-400',
-  REJECTED: 'bg-red-500',
-};
-
-const PRIORITY_COLORS: Record<string, string> = {
-  LOW: 'text-blue-600',
-  MEDIUM: 'text-muted-foreground',
-  HIGH: 'text-orange-600',
-  URGENT: 'text-red-600',
 };
 
 export default function TaskDetailPage({
@@ -294,7 +281,7 @@ export default function TaskDetailPage({
 
       {/* Header bar */}
       <div className="flex items-start gap-3 mb-5">
-        <span className={`mt-2 h-2.5 w-2.5 rounded-full flex-shrink-0 ${STATUS_COLORS[task.status] || 'bg-slate-400'}`} />
+        <span className={`mt-2 h-2.5 w-2.5 rounded-full flex-shrink-0 ${STATUS_DOT[task.status] || 'bg-slate-400'}`} />
         <div className="flex-1 min-w-0">
           {task.taskNumber && (
             <span className="inline-block text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded mb-1.5">
@@ -417,6 +404,14 @@ export default function TaskDetailPage({
             )}
           </section>
 
+          {/* Child work items (epic hierarchy) */}
+          <section className="rounded-xl border border-border bg-card p-4">
+            <h3 className="text-sm font-semibold text-foreground mb-3">
+              Child items{task.children?.length ? ` · ${task.children.length}` : ''}
+            </h3>
+            <ChildItems task={task} readOnly={isGuest} />
+          </section>
+
           {/* Subtasks */}
           <section className="rounded-xl border border-border bg-card p-4">
             <h3 className="text-sm font-semibold text-foreground mb-3">Subtasks</h3>
@@ -454,7 +449,7 @@ export default function TaskDetailPage({
               <Select value={task.status} onValueChange={handleStatusChange}>
                 <SelectTrigger className="h-8 border-0 shadow-none bg-transparent hover:bg-secondary/50 px-2">
                   <span className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${STATUS_COLORS[task.status]}`} />
+                    <span className={`h-2 w-2 rounded-full ${STATUS_DOT[task.status]}`} />
                     <SelectValue />
                   </span>
                 </SelectTrigger>
@@ -472,11 +467,11 @@ export default function TaskDetailPage({
           {/* Priority */}
           <SideField label="Priority">
             {isGuest ? (
-              <span className={`text-sm font-medium ${PRIORITY_COLORS[task.priority] || ''}`}>{task.priority}</span>
+              <span className={`text-sm font-medium ${PRIORITY_BADGE[task.priority]?.replace(/bg-\S+ /, '') || ''}`}>{task.priority}</span>
             ) : (
               <Select value={task.priority} onValueChange={(v) => updateField({ priority: v }, 'Priority updated')}>
                 <SelectTrigger className="h-8 border-0 shadow-none bg-transparent hover:bg-secondary/50 px-2">
-                  <span className={`flex items-center gap-2 ${PRIORITY_COLORS[task.priority] || ''}`}>
+                  <span className={`flex items-center gap-2 ${PRIORITY_BADGE[task.priority]?.replace(/bg-\S+ /, '') || ''}`}>
                     <Flag className="w-3 h-3" />
                     <SelectValue />
                   </span>
@@ -489,6 +484,10 @@ export default function TaskDetailPage({
                 </SelectContent>
               </Select>
             )}
+          </SideField>
+
+          <SideField label="Parent">
+            <ParentField task={task} readOnly={isGuest} />
           </SideField>
 
           {/* Issue type */}

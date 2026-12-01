@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { useUpdateAutomationMutation } from '@/store/api';
+import { isConfigComplete } from './RuleSettings';
 
 // ---------------------------------------------------------------------------
 // Trigger & Action display config
@@ -275,6 +276,11 @@ export default function AutomationRead({
                     <span className="text-base leading-none">{action.icon}</span>
                     <span className="text-sm font-medium">{action.label}</span>
                   </div>
+                  {!isConfigComplete(automation.action, automation.actionConfig ?? {}) && (
+                    <p className="mt-2 rounded border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-400">
+                      Needs settings: edit this rule to choose what it does. It won&apos;t run until then.
+                    </p>
+                  )}
                 </div>
 
                 {/* Footer */}

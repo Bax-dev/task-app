@@ -1,4 +1,4 @@
-import { requireOrgMembership, requireOrgAdmin, requireNonGuest } from '@/lib/guards/org-guard';
+import { requireOrgMembership, requireOrgAdmin, requireNonGuest, verifyOrgMembership } from '@/lib/guards/org-guard';
 import { requireSpaceAccess, getAccessibleSpaceIds } from '@/lib/guards/space-guard';
 import * as spaceModel from '../models';
 import { CreateSpaceDTO, UpdateSpaceDTO } from '../types';
@@ -77,5 +77,7 @@ export async function removeSpaceMember(spaceId: string, userId: string, targetU
   if (!space) throw new Error('Space not found');
 
   await requireOrgAdmin(userId, space.organizationId);
-  return spaceModel.removeSpaceMember(spaceId, targetUserId);
+  // Org admins keep access to every space, so their assignments stay.
+  const { role } = await verifyOrgMembership(targetUserId, space.organizationId);
+  return spaceModel.removeSpaceMember(spaceId, targetUserId, { dropAssignments: role !== 'ADMIN' });
 }

@@ -1,3 +1,4 @@
+import { requireOrgAdmin } from '@/lib/guards/org-guard';
 import * as orgModel from '../models';
 import { CreateOrgDTO, UpdateOrgDTO } from '../types';
 
@@ -34,10 +35,7 @@ export async function updateOrganization(orgId: string, userId: string, dto: Upd
   const org = await orgModel.findOrganizationById(orgId);
   if (!org) throw new Error('Organization not found');
 
-  const membership = org.memberships.find((m) => m.userId === userId);
-  if (!membership || membership.role !== 'ADMIN') {
-    throw new Error('Admin access required');
-  }
+  await requireOrgAdmin(userId, orgId);
 
   return orgModel.updateOrganization(orgId, dto);
 }
@@ -46,10 +44,7 @@ export async function deleteOrganization(orgId: string, userId: string) {
   const org = await orgModel.findOrganizationById(orgId);
   if (!org) throw new Error('Organization not found');
 
-  const membership = org.memberships.find((m) => m.userId === userId);
-  if (!membership || membership.role !== 'ADMIN') {
-    throw new Error('Admin access required');
-  }
+  await requireOrgAdmin(userId, orgId);
 
   return orgModel.deleteOrganization(orgId);
 }

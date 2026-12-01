@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
+import { PRIORITY_BADGE } from '@/lib/task-styles';
 
 interface Task {
   id: string;
@@ -15,13 +16,6 @@ interface Task {
   assignments?: { user: { id: string; name: string | null; email: string } }[];
   project?: { space?: { organization?: { slug: string } } };
 }
-
-const priorityColors: Record<string, string> = {
-  URGENT: 'bg-red-500/10 text-red-600 border-red-200',
-  HIGH: 'bg-orange-500/10 text-orange-600 border-orange-200',
-  MEDIUM: 'bg-blue-500/10 text-blue-600 border-blue-200',
-  LOW: 'bg-gray-500/10 text-gray-600 border-gray-200',
-};
 
 export default function TaskCard({
   task,
@@ -82,7 +76,7 @@ export default function TaskCard({
         </div>
 
         <div className="flex items-center justify-between">
-          <span className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${priorityColors[task.priority] || ''}`}>
+          <span className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${PRIORITY_BADGE[task.priority] || ''}`}>
             {task.priority}
           </span>
           {task.assignments && task.assignments.length > 0 && (

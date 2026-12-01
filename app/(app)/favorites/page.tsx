@@ -12,21 +12,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useGetUserTasksQuery, useGetProjectsQuery } from '@/store/api';
-
-const priorityColors: Record<string, string> = {
-  URGENT: 'bg-red-500/10 text-red-600',
-  HIGH: 'bg-orange-500/10 text-orange-600',
-  MEDIUM: 'bg-blue-500/10 text-blue-600',
-  LOW: 'bg-muted text-muted-foreground',
-};
-
-const statusIcons: Record<string, string> = {
-  TODO: 'bg-slate-500',
-  IN_PROGRESS: 'bg-amber-500',
-  DONE: 'bg-green-500',
-  REJECTED: 'bg-red-500',
-  CANCELLED: 'bg-gray-400',
-};
+import { PRIORITY_BADGE, STATUS_DOT } from '@/lib/task-styles';
 
 export default function FavoritesPage() {
   const { data: tasks = [], isLoading: tasksLoading } = useGetUserTasksQuery();
@@ -112,14 +98,14 @@ export default function FavoritesPage() {
               {urgentTasks.map((task: any) => (
                 <Link key={task.id} href={`/projects/${task.projectId}/tasks/${task.id}`}>
                   <div className="flex items-center gap-3 p-2.5 rounded-md hover:bg-secondary/50 transition-colors group">
-                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${statusIcons[task.status] || 'bg-gray-400'}`} />
+                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${STATUS_DOT[task.status] || 'bg-gray-400'}`} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
                         {task.title}
                       </p>
                       <p className="text-xs text-muted-foreground truncate">{task.project?.name || 'No project'}</p>
                     </div>
-                    <Badge variant="outline" className={`text-[10px] flex-shrink-0 ${priorityColors[task.priority] || ''}`}>
+                    <Badge variant="outline" className={`text-[10px] flex-shrink-0 ${PRIORITY_BADGE[task.priority] || ''}`}>
                       {task.priority}
                     </Badge>
                   </div>
@@ -151,7 +137,7 @@ export default function FavoritesPage() {
                         Due {new Date(task.dueDate).toLocaleDateString()}
                       </p>
                     </div>
-                    <Badge variant="outline" className={`text-[10px] flex-shrink-0 ${priorityColors[task.priority] || ''}`}>
+                    <Badge variant="outline" className={`text-[10px] flex-shrink-0 ${PRIORITY_BADGE[task.priority] || ''}`}>
                       {task.priority}
                     </Badge>
                   </div>

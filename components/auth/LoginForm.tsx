@@ -21,6 +21,8 @@ export default function LoginForm() {
   const [email, setEmail] = useState(prefillEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  // Email first, then password (two steps on one form).
+  const [step, setStep] = useState<'email' | 'password'>('email');
   const [login, { isLoading }] = useLoginMutation();
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
@@ -45,6 +47,11 @@ export default function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step === 'email') {
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) setStep('password');
+      else toast.error('Enter a valid email address');
+      return;
+    }
     try {
       const result = await login({ email, password }).unwrap();
       if (isMfaChallenge(result)) {
@@ -53,8 +60,7 @@ export default function LoginForm() {
         return;
       }
       if (isVerificationRequired(result)) {
-        setVerifyEmail(result.email);
-        setPassword('');
+        setVerifyEmail(result.email); // password is kept: the code form must send it
         toast.info('Confirm your email to finish signing in. We sent you a code.');
         return;
       }
@@ -69,9 +75,11 @@ export default function LoginForm() {
       <OTPVerifyForm
         email={verifyEmail}
         purpose="verify-email"
+        password={password}
         onBack={() => setVerifyEmail(null)}
         onVerified={(result) => {
           setVerifyEmail(null);
+          setPassword('');
           if (isMfaChallenge(result)) setMfaToken(result.mfaToken);
           else finishSignIn();
         }}
@@ -91,65 +99,77 @@ export default function LoginForm() {
         </div>
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          type="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          disabled={isLoading}
-          className="placeholder:opacity-50"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
-          <a
-            href="/forgot-password"
-            className="text-xs text-primary hover:underline"
-          >
-            Forgot password?
-          </a>
-        </div>
-        <div className="relative">
+      {step === 'email' ? (
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
           <Input
-            id="password"
-            type={showPassword ? 'text' : 'password'}
-            placeholder="Enter your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            id="email"
+            type="email"
+            autoComplete="username"
+            placeholder="Enter your email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
-            disabled={isLoading}
-            minLength={8}
-            className="pr-10 placeholder:opacity-50"
+            autoFocus
+            className="placeholder:opacity-50"
           />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-            tabIndex={-1}
-          >
-            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+            <span className="truncate text-foreground">{email}</span>
+            <button
+              type="button"
+              className="shrink-0 text-primary hover:underline"
+              onClick={() => { setStep('email'); setPassword(''); }}
+            >
+              Change
+            </button>
+          </div>
+          {/* Keeps the email in the form for password managers. */}
+          <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
+          <div className="space-y-2">
+            <Label htmlFor="password">Password</Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoFocus
+                disabled={isLoading}
+                minLength={8}
+                className="pr-10 placeholder:opacity-50"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
 
-      <Button type="submit" className="w-full" disabled={isLoading}>
-        {isLoading ? 'Signing in...' : 'Sign In'}
+      <Button type="submit" className="w-full font-semibold" disabled={isLoading}>
+        {step === 'email' ? 'Continue' : isLoading ? 'Logging in...' : 'Log in'}
       </Button>
 
-      <p className="text-center text-sm text-muted-foreground">
-        Don&apos;t have an account?{' '}
-        <a href={`/signup${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} className="text-primary hover:underline font-medium">
-          Sign up
+      <GoogleSignInButton />
+
+      <p className="pt-2 flex items-center justify-center gap-2 text-sm">
+        <a href="/forgot-password" className="text-primary hover:underline">Can&apos;t log in?</a>
+        <span aria-hidden="true" className="text-muted-foreground">•</span>
+        <a href={`/signup${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} className="text-primary hover:underline">
+          Create an account
         </a>
       </p>
-
-      <GoogleSignInButton />
     </form>
   );
 }

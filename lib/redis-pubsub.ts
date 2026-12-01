@@ -45,7 +45,9 @@ export interface SSEEvent {
 export async function publishEvent(channel: string, payload: SSEEvent): Promise<void> {
   try {
     const pub = getPublisher();
-    if (pub.status !== 'ready') await pub.connect();
+    // lazyConnect starts (and queues behind) the first connection by itself; calling connect() while
+    // it's connecting throws. Only a connection that gave up ('end') needs an explicit reconnect.
+    if (pub.status === 'end') await pub.connect().catch(() => {});
     await pub.publish(channel, JSON.stringify(payload));
   } catch (err: any) {
     console.warn('[Redis PubSub] Publish failed:', err.message);
