@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { taskKey } from '@/lib/task-key';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -34,9 +35,11 @@ interface TaskIssueLinksProps {
   taskId: string;
   projectId: string;
   readOnly?: boolean;
+  /** Linked tasks are in the same org as this one; used for their keys. */
+  orgSlug?: string | null;
 }
 
-export default function TaskIssueLinks({ taskId, projectId, readOnly }: TaskIssueLinksProps) {
+export default function TaskIssueLinks({ taskId, projectId, readOnly, orgSlug }: TaskIssueLinksProps) {
   const { data: links = [], isLoading } = useGetTaskIssueLinksQuery(taskId);
   const { data: projectTasks = [] } = useGetProjectTasksQuery(projectId, { skip: readOnly });
   const [createIssueLink, { isLoading: isCreating }] = useCreateIssueLinkMutation();
@@ -84,7 +87,7 @@ export default function TaskIssueLinks({ taskId, projectId, readOnly }: TaskIssu
                 <span className="text-xs text-muted-foreground w-28 flex-shrink-0">{LINK_TYPES[type]?.label ?? type}</span>
                 {other ? (
                   <Link href={`/projects/${projectId}/tasks/${other.id}`} className="flex-1 min-w-0 truncate hover:underline">
-                    <span className="font-mono text-xs text-muted-foreground mr-1.5">#{other.taskNumber}</span>
+                    <span className="font-mono text-xs text-muted-foreground mr-1.5">{taskKey(other, orgSlug)}</span>
                     {other.title}
                   </Link>
                 ) : (
@@ -126,7 +129,7 @@ export default function TaskIssueLinks({ taskId, projectId, readOnly }: TaskIssu
             <SelectContent>
               {candidates.map((t) => (
                 <SelectItem key={t.id} value={t.id}>
-                  {t.taskNumber ? `#${t.taskNumber} ` : ''}{t.title}
+                  {t.taskNumber ? `${taskKey(t, orgSlug)} ` : ''}{t.title}
                 </SelectItem>
               ))}
             </SelectContent>

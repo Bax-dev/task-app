@@ -71,9 +71,9 @@ export function defaultLayout(): DashboardLayout {
 export function normalizeLayout(raw: unknown): DashboardLayout {
   const parsed = layoutSchema.safeParse(raw);
   if (!parsed.success) return defaultLayout();
-  const l = parsed.data;
-  // Columns can shrink after gadgets were placed; clamp them into the last column.
-  return { ...l, gadgets: l.gadgets.map((g) => (g.column >= l.columns ? { ...g, column: l.columns - 1 } : g)) };
+  // Keep each gadget's saved column even when fewer columns are shown (columnsOf folds them in for
+  // display), so switching 3 → 1 → 3 columns restores the original layout.
+  return parsed.data;
 }
 
 // ─── Layout editing (pure; caller persists the result) ───

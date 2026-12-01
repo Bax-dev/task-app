@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSelector, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export interface ModuleCard {
   id: string;
@@ -87,7 +87,7 @@ const initialState: PreferencesState = {
   themeColorId: DEFAULT_THEME_ID,
   customThemeColors: [],
   dueSoonEnabled: true,
-  colorMode: 'system',
+  colorMode: 'light',
   sidebarCollapsed: false,
   taskPrefs: {},
   aiChat: [],
@@ -205,8 +205,11 @@ export const {
 export const selectModuleCards = (state: { preferences: PreferencesState }) =>
   state.preferences.moduleCards;
 
-export const selectVisibleModuleCards = (state: { preferences: PreferencesState }) =>
-  state.preferences.moduleCards.filter((c) => c.visible);
+// Memoized: a new array on every call makes useSelector re-render (and React warn) each time.
+export const selectVisibleModuleCards = createSelector(
+  (state: { preferences: PreferencesState }) => state.preferences.moduleCards,
+  (cards) => cards.filter((c) => c.visible),
+);
 
 export const selectThemeColorId = (state: { preferences: PreferencesState }) =>
   state.preferences.themeColorId;
@@ -214,10 +217,10 @@ export const selectThemeColorId = (state: { preferences: PreferencesState }) =>
 export const selectCustomThemeColors = (state: { preferences: PreferencesState }) =>
   state.preferences.customThemeColors;
 
-export const selectAllThemeColors = (state: { preferences: PreferencesState }) => [
-  ...THEME_COLORS,
-  ...state.preferences.customThemeColors,
-];
+export const selectAllThemeColors = createSelector(
+  (state: { preferences: PreferencesState }) => state.preferences.customThemeColors,
+  (custom) => [...THEME_COLORS, ...custom],
+);
 
 export const selectDueSoonEnabled = (state: { preferences: PreferencesState }) =>
   state.preferences.dueSoonEnabled;

@@ -1,3 +1,4 @@
+import { logAudit } from '@/lib/audit';
 import { requireOrgMembership, requireOrgAdmin, requireNonGuest, verifyOrgMembership } from '@/lib/guards/org-guard';
 import { requireSpaceAccess, getAccessibleSpaceIds } from '@/lib/guards/space-guard';
 import * as spaceModel from '../models';
@@ -6,7 +7,7 @@ import { CreateSpaceDTO, UpdateSpaceDTO } from '../types';
 export async function createSpace(userId: string, dto: CreateSpaceDTO) {
   await requireNonGuest(userId, dto.organizationId);
 
-  return spaceModel.createSpace({
+  const result = await spaceModel.createSpace({
     name: dto.name,
     description: dto.description,
     color: dto.color,
@@ -14,6 +15,8 @@ export async function createSpace(userId: string, dto: CreateSpaceDTO) {
     organizationId: dto.organizationId,
     createdById: userId,
   });
+  logAudit({ userId, organizationId: dto.organizationId, description: `created space "${result.name}"` });
+  return result;
 }
 
 export async function getSpace(spaceId: string, userId: string) {
@@ -51,7 +54,9 @@ export async function deleteSpace(spaceId: string, userId: string) {
     await requireNonGuest(userId, space.organizationId);
   }
 
-  return spaceModel.deleteSpace(spaceId);
+  const result = await spaceModel.deleteSpace(spaceId);
+  logAudit({ userId, organizationId: space.organizationId, description: `deleted space "${space.name}"` });
+  return result;
 }
 
 export async function listSpaceMembers(spaceId: string, userId: string) {

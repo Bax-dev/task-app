@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { taskKey } from '@/lib/task-key';
 import { isOverdue } from '@/lib/dashboard-gadgets';
 import {
   Filter, Loader2, Search, Globe, Lock,
@@ -438,7 +439,7 @@ export default function SavedFilterRead({
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2 min-w-0">
                           {task.taskNumber && (
-                            <span className="text-[10px] text-muted-foreground font-mono shrink-0">#{task.taskNumber}</span>
+                            <span className="text-[10px] text-muted-foreground font-mono shrink-0">{taskKey(task)}</span>
                           )}
                           <span className="font-medium text-foreground truncate">{task.title}</span>
                         </div>

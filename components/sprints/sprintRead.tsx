@@ -16,10 +16,13 @@ import {
   useUpdateSprintMutation,
   useAddSprintTaskMutation,
   useRemoveSprintTaskMutation,
+  useGetOrgSprintsQuery,
   useGetUserTasksQuery,
 } from '@/store/api';
 import AiSummary from '@/components/ai/AiSummary';
 import { PRIORITY_BADGE, STATUS_BADGE } from '@/lib/task-styles';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 // ---------------------------------------------------------------------------
 // Constants & helpers
@@ -79,6 +82,9 @@ function SprintDetailView({
   const [updateSprint, { isLoading: isUpdating }] = useUpdateSprintMutation();
   const [addTask, { isLoading: isAdding }] = useAddSprintTaskMutation();
   const [removeTask] = useRemoveSprintTaskMutation();
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const [moveTo, setMoveTo] = useState('BACKLOG');
+  const { data: orgSprints = [] } = useGetOrgSprintsQuery(sprint?.organizationId ?? '', { skip: !sprint?.organizationId || !completeOpen });
 
   if (sprintLoading) {
     return (
@@ -127,10 +133,15 @@ function SprintDetailView({
   );
 
   const statusConfig = STATUS_CONFIG[sprint.status] ?? STATUS_CONFIG.PLANNING;
+  // Completed sprints are history: no adding or removing tasks.
+  const canEditTasks = !isGuest && sprint.status !== 'COMPLETED';
+  const openTaskCount = sprintTasks.filter((st: any) => !['DONE', 'CANCELLED', 'REJECTED'].includes(st.task?.status)).length;
+  const nextSprints = orgSprints.filter((s: any) => s.id !== sprintId && s.status !== 'COMPLETED');
 
   const handleStatusTransition = async (newStatus: string) => {
     try {
-      await updateSprint({ id: sprintId, status: newStatus }).unwrap();
+      await updateSprint({ id: sprintId, status: newStatus, ...(newStatus === 'COMPLETED' && { moveOpenTasksTo: moveTo }) }).unwrap();
+      setCompleteOpen(false);
       toast.success(`Sprint ${newStatus === 'ACTIVE' ? 'started' : 'completed'} successfully`);
     } catch (error: any) {
       toast.error(error?.data?.message || error?.message || 'Failed to update sprint');
@@ -185,7 +196,7 @@ function SprintDetailView({
             )}
             {sprint.status === 'ACTIVE' && !isGuest && (
               <Button
-                onClick={() => handleStatusTransition('COMPLETED')}
+                onClick={() => { setMoveTo('BACKLOG'); setCompleteOpen(true); }}
                 disabled={isUpdating}
                 className="gap-2 bg-green-600 hover:bg-green-700 text-white"
               >
@@ -193,6 +204,34 @@ function SprintDetailView({
                 Complete Sprint
               </Button>
             )}
+            <Dialog open={completeOpen} onOpenChange={setCompleteOpen}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Complete {sprint.name}?</DialogTitle>
+                  <DialogDescription>
+                    {completedCount} done · {openTaskCount} unfinished. A completed sprint can&apos;t be changed afterwards.
+                  </DialogDescription>
+                </DialogHeader>
+                {openTaskCount > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-sm font-medium">Move unfinished tasks to</p>
+                    <Select value={moveTo} onValueChange={setMoveTo}>
+                      <SelectTrigger aria-label="Move unfinished tasks to"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="BACKLOG">Backlog (no sprint)</SelectItem>
+                        {nextSprints.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <DialogFooter>
+                  <Button variant="ghost" onClick={() => setCompleteOpen(false)}>Cancel</Button>
+                  <Button onClick={() => handleStatusTransition('COMPLETED')} disabled={isUpdating} className="gap-2">
+                    {isUpdating && <Loader2 className="w-4 h-4 animate-spin" />} Complete sprint
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
 
@@ -329,7 +368,7 @@ function SprintDetailView({
                         <Zap className="w-3 h-3" />
                         {st.storyPoints ?? 0}
                       </span>
-                      {!isGuest && (
+                      {canEditTasks && (
                         <button
                           onClick={() => handleRemoveTask(task.id)}
                           className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -414,7 +453,7 @@ function SprintDetailView({
                         className="w-14 h-7 text-xs text-center"
                         title="Story points"
                       />
-                      {!isGuest && (
+                      {canEditTasks && (
                         <Button
                           variant="ghost"
                           size="sm"

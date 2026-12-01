@@ -8,6 +8,7 @@ vi.mock('@/lib/db/client', () => ({
     project: { findFirst: vi.fn() },
   },
 }));
+vi.mock('@/lib/audit', () => ({ logAudit: vi.fn() }));
 vi.mock('@/lib/guards/org-guard', () => ({
   requireOrgAdmin: vi.fn(),
   requireOrgMembership: vi.fn(),

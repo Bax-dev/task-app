@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
@@ -48,6 +49,7 @@ export default function DashboardCreate({
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[550px] p-0 gap-0 overflow-hidden">
+        <DialogTitle className="sr-only">Create dashboard</DialogTitle>
         <form onSubmit={(e) => { e.preventDefault(); handleCreateDashboard(); }}>
           <div className="px-5 pt-5 pb-2">
             <div className="flex items-center gap-2 mb-1">

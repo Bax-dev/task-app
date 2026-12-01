@@ -1,3 +1,4 @@
+import { logAudit } from '@/lib/audit';
 import { requireOrgMembership, requireOrgAdmin, requireNonGuest } from '@/lib/guards/org-guard';
 import { requireTaskWrite } from '@/lib/guards/space-guard';
 import { HttpError } from '@/lib/api-response';
@@ -7,11 +8,13 @@ import { CreateLabelDTO, UpdateLabelDTO, TaskLabelDTO } from '../types';
 export async function createLabel(userId: string, dto: CreateLabelDTO) {
   await requireNonGuest(userId, dto.organizationId);
 
-  return labelModel.createLabel({
+  const result = await labelModel.createLabel({
     name: dto.name,
     color: dto.color,
     organizationId: dto.organizationId,
   });
+  logAudit({ userId, organizationId: dto.organizationId, description: `created label "${result.name}"` });
+  return result;
 }
 
 export async function readLabel(labelId: string, userId: string) {
@@ -40,7 +43,9 @@ export async function removeLabel(labelId: string, userId: string) {
   if (!label) throw new Error('Label not found');
 
   await requireOrgAdmin(userId, label.organization.id);
-  return labelModel.deleteLabel(labelId);
+  const result = await labelModel.deleteLabel(labelId);
+  logAudit({ userId, organizationId: label.organization.id, description: `deleted label "${label.name}"` });
+  return result;
 }
 
 export async function addTaskLabel(taskId: string, userId: string, dto: TaskLabelDTO) {

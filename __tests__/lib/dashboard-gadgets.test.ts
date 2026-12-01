@@ -25,9 +25,10 @@ describe('dashboard layout', () => {
     expect(normalizeLayout({ columns: 9, gadgets: 'x' }).columns).toBe(2);
   });
 
-  it('clamps gadgets into the last column when columns shrink', () => {
-    const l = normalizeLayout({ ...layout(), columns: 1 });
-    expect(l.gadgets.every((g) => g.column === 0)).toBe(true);
+  it('shows everything in one column when narrowed, but keeps saved columns for switching back', () => {
+    const narrowed = normalizeLayout({ ...layout(), columns: 1 });
+    expect(columnsOf(narrowed)[0].map((g) => g.id)).toEqual(['a', 'b', 'c']);
+    expect(columnsOf(normalizeLayout({ ...narrowed, columns: 2 }))[1].map((g) => g.id)).toEqual(['c']);
   });
 
   it('moves gadgets within and across columns, ignoring out-of-range moves', () => {

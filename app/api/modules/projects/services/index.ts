@@ -1,3 +1,4 @@
+import { logAudit } from '@/lib/audit';
 import { prisma } from '@/lib/db/client';
 import { requireOrgMembership, requireOrgAdmin, requireNonGuest } from '@/lib/guards/org-guard';
 import { requireSpaceAccess, requireProjectWrite } from '@/lib/guards/space-guard';
@@ -18,12 +19,14 @@ export async function createProject(userId: string, dto: CreateProjectDTO) {
   await requireNonGuest(userId, orgId);
   await requireSpaceAccess(userId, dto.spaceId);
 
-  return projectModel.createProject({
+  const result = await projectModel.createProject({
     name: dto.name,
     description: dto.description,
     spaceId: dto.spaceId,
     createdById: userId,
   });
+  logAudit({ userId, organizationId: orgId, description: `created project "${result.name}"` });
+  return result;
 }
 
 export async function getProject(projectId: string, userId: string) {
@@ -62,5 +65,7 @@ export async function deleteProject(projectId: string, userId: string) {
     await requireProjectWrite(userId, projectId); // creator who left the org/space can't cascade-delete
   }
 
-  return projectModel.deleteProject(projectId);
+  const result = await projectModel.deleteProject(projectId);
+  logAudit({ userId, organizationId: project.space.organizationId, description: `deleted project "${project.name}"` });
+  return result;
 }

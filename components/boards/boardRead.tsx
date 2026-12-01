@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { taskKey } from '@/lib/task-key';
 import { isOverdue } from '@/lib/dashboard-gadgets';
 import {
   Plus, LayoutGrid, Loader2, Trash2, Search, Columns,
-  ArrowLeft, Calendar, AlertTriangle, ChevronRight, Users, Pencil, GripVertical,
+  ArrowLeft, Calendar, AlertTriangle, ChevronRight, Users, Pencil, GripVertical, MoreHorizontal,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
@@ -12,9 +13,11 @@ import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import {
   useGetBoardQuery, useGetProjectTasksQuery, useMoveTaskMutation, useCreateTaskMutation,
+  useCreateBoardColumnMutation, useUpdateBoardColumnMutation, useDeleteBoardColumnMutation,
 } from '@/store/api';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { computeBoardPosition, sortByBoardPosition } from '@/lib/board-position';
-import { PRIORITY_BADGE } from '@/lib/task-styles';
+import { PRIORITY_BADGE, STATUS_LABELS } from '@/lib/task-styles';
 import type { Task } from '@/types/task';
 import type { BoardColumn } from '@/types/board';
 import {
@@ -50,6 +53,8 @@ const COLUMN_STATUS_MAP: Record<string, string> = {
   'Completed': 'DONE',
   'Cancelled': 'CANCELLED',
   'CANCELLED': 'CANCELLED',
+  'Rejected': 'REJECTED',
+  'REJECTED': 'REJECTED',
 };
 
 const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'DONE', 'REJECTED', 'CANCELLED'];
@@ -113,7 +118,7 @@ function TaskCardContent({
         </div>
         {task.taskNumber && (
           <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
-            #{task.taskNumber}
+            {taskKey(task)}
           </span>
         )}
       </div>
@@ -216,12 +221,16 @@ function KanbanColumn({
   onAddTask,
   isCreating,
   isDropTarget,
+  onRename,
+  onDelete,
 }: {
   column: BoardColumn;
   tasks: Task[];
   onAddTask: (status: string, title: string) => void;
   isCreating: boolean;
   isDropTarget: boolean;
+  onRename: (name: string) => void;
+  onDelete: () => void;
 }) {
   const { setNodeRef } = useDroppable({
     id: column.id,
@@ -230,6 +239,13 @@ function KanbanColumn({
 
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState('');
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const label = STATUS_LABELS[column.name] ?? column.name;
+  const saveRename = () => {
+    const name = renaming?.trim();
+    if (name && name !== label) onRename(name);
+    setRenaming(null);
+  };
 
   const count = tasks.length;
   const limit = column.wipLimit;
@@ -262,13 +278,42 @@ function KanbanColumn({
     >
       {/* Column header */}
       <div className="flex items-center justify-between mb-1">
-        <div className="flex items-center gap-2">
-          <h3 className={`text-sm font-semibold ${headerColor}`}>{column.name}</h3>
+        <div className="flex items-center gap-2 min-w-0">
+          {renaming !== null ? (
+            <Input
+              aria-label="Column name"
+              value={renaming}
+              onChange={(e) => setRenaming(e.target.value)}
+              onBlur={saveRename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') saveRename();
+                if (e.key === 'Escape') setRenaming(null);
+              }}
+              maxLength={100}
+              autoFocus
+              className="h-7 text-sm"
+            />
+          ) : (
+            <h3 className={`text-sm font-semibold truncate ${headerColor}`}>{label}</h3>
+          )}
           <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${countBadge}`}>
             {limit !== null ? `${count}/${limit}` : count}
           </span>
         </div>
-        {isOverLimit && <AlertTriangle className="w-4 h-4 text-red-500" />}
+        <div className="flex items-center gap-1 shrink-0">
+          {isOverLimit && <AlertTriangle className="w-4 h-4 text-red-500" />}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`${label} column actions`}>
+                <MoreHorizontal className="w-4 h-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setRenaming(label)}><Pencil className="w-4 h-4 mr-2" /> Rename</DropdownMenuItem>
+              <DropdownMenuItem onClick={onDelete} className="text-red-600"><Trash2 className="w-4 h-4 mr-2" /> Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       {/* Task list */}
@@ -327,6 +372,8 @@ function KanbanColumn({
 
 // ── Board Detail View ──────────────────────────────────────────────────────────
 
+const NO_TASKS: Task[] = [];
+
 function BoardDetailView({
   boardId,
   onBack,
@@ -335,11 +382,16 @@ function BoardDetailView({
   onBack: () => void;
 }) {
   const { data: board, isLoading: boardLoading } = useGetBoardQuery(boardId);
-  const { data: tasks = [], isLoading: tasksLoading } = useGetProjectTasksQuery(
+  // A shared empty array: a fresh `[]` each render re-ran the effect below forever while loading.
+  const { data: tasks = NO_TASKS, isLoading: tasksLoading } = useGetProjectTasksQuery(
     board?.projectId ?? '',
     { skip: !board?.projectId },
   );
   const [moveTask] = useMoveTaskMutation();
+  const [createColumn, { isLoading: isAddingColumn }] = useCreateBoardColumnMutation();
+  const [updateColumn] = useUpdateBoardColumnMutation();
+  const [deleteColumn] = useDeleteBoardColumnMutation();
+  const [newColumn, setNewColumn] = useState<string | null>(null);
   const [createTask, { isLoading: isCreating }] = useCreateTaskMutation();
 
   // Drag state
@@ -554,8 +606,43 @@ function BoardDetailView({
                 onAddTask={handleAddTask}
                 isCreating={isCreating}
                 isDropTarget={overColumnId === col.id}
+                onRename={(name) => updateColumn({ columnId: col.id, name }).unwrap().catch((e) => toast.error(e?.data?.message || 'Could not rename column'))}
+                onDelete={() => {
+                  const n = (tasksByColumn[col.id] ?? []).length;
+                  // Cards in a deleted column aren't lost: they show in the column matching their status.
+                  if (!window.confirm(`Delete the "${STATUS_LABELS[col.name] ?? col.name}" column?${n ? ` Its ${n} card${n > 1 ? 's' : ''} will move to the column matching their status.` : ''}`)) return;
+                  deleteColumn(col.id).unwrap().catch((e) => toast.error(e?.data?.message || 'Could not delete column'));
+                }}
               />
             ))}
+            <div className="min-w-[240px] shrink-0">
+              {newColumn !== null ? (
+                <form
+                  className="rounded-lg bg-muted/30 p-3 space-y-2"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!newColumn.trim()) return;
+                    try {
+                      await createColumn({ boardId, name: newColumn.trim(), position: Math.max(-1, ...columns.map((c) => c.position)) + 1 }).unwrap();
+                      setNewColumn(null);
+                    } catch (err: any) {
+                      toast.error(err?.data?.message || 'Could not add column');
+                    }
+                  }}
+                >
+                  <Input aria-label="New column name" value={newColumn} onChange={(e) => setNewColumn(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setNewColumn(null); }} placeholder="e.g. In Review" maxLength={100} autoFocus className="h-8 text-sm" />
+                  <p className="text-[11px] text-muted-foreground">Named To Do, In Progress, Done, Cancelled or Rejected? Dropping a card here sets that status.</p>
+                  <div className="flex gap-2">
+                    <Button type="submit" size="sm" className="h-7 text-xs" disabled={isAddingColumn || !newColumn.trim()}>Add</Button>
+                    <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setNewColumn(null)}>Cancel</Button>
+                  </div>
+                </form>
+              ) : (
+                <button type="button" onClick={() => setNewColumn('')} className="flex w-full items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+                  <Plus className="w-4 h-4" /> Add column
+                </button>
+              )}
+            </div>
           </div>
 
           <DragOverlay dropAnimation={null}>

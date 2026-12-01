@@ -171,7 +171,7 @@ export default function ReportsPage() {
               <BarChart data={priorityData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
-                <YAxis tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
                 <Tooltip />
                 <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                   {priorityData.map((entry, index) => (
@@ -196,7 +196,7 @@ export default function ReportsPage() {
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={projectTaskData} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis type="number" tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
+              <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} stroke="var(--muted-foreground)" />
               <YAxis dataKey="name" type="category" width={120} tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
               <Tooltip />
               <Legend />

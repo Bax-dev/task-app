@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, LayoutGrid, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,7 +25,13 @@ export default function BoardsPage() {
   const [selectedOrg, setSelectedOrg] = useState<string>('');
   const [selectedSpace, setSelectedSpace] = useState<string>('');
   const [selectedProject, setSelectedProject] = useState<string>('');
-  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
+  // The open board lives in the URL (/boards?board=<id>), so it can be linked, bookmarked and reloaded.
+  const router = useRouter();
+  const selectedBoardId = useSearchParams().get('board');
+  const setSelectedBoardId = (id: string | null) => {
+    if (id === selectedBoardId) return;
+    router.push(id ? `/boards?board=${encodeURIComponent(id)}` : '/boards', { scroll: false });
+  };
 
   // Dialog state
   const [createOpen, setCreateOpen] = useState(false);
@@ -151,7 +158,7 @@ export default function BoardsPage() {
       )}
 
       {/* Content */}
-      {!selectedProject ? (
+      {!selectedProject && !selectedBoardId ? (
         <div className="mt-6 text-center rounded-2xl border border-dashed border-border bg-card py-16">
           <LayoutGrid className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-muted-foreground">Select an organization, space, and project to view boards</p>

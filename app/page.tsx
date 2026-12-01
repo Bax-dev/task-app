@@ -148,7 +148,7 @@ export default function Home() {
       <section className="border-y border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row items-center gap-6">
           <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground shrink-0">
-            <Plug className="w-4 h-4" /> Works with the tools you already use
+            <Plug className="w-4 h-4" /> Integrations coming soon
           </p>
           <ul className="flex flex-wrap justify-center md:justify-start gap-x-8 gap-y-3">
             {INTEGRATIONS.map((name) => (

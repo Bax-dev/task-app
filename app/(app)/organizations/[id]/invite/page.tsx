@@ -1,7 +1,6 @@
 'use client';
 
 import { use, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,7 +27,6 @@ export default function AddMemberPage({
   params: Promise<{ id: string }>;
 }) {
   const { id: orgId } = use(params);
-  const router = useRouter();
 
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('MEMBER');
@@ -44,7 +42,7 @@ export default function AddMemberPage({
     try {
       await createInvitation({ email, organizationId: orgId, role }).unwrap();
       toast.success(`Invitation sent to ${email}`);
-      router.push('/team');
+      setEmail(''); // stay here: the new invite appears under Pending Invitations
     } catch (error: any) {
       toast.error(error?.data?.message || error?.message || 'Failed to send invitation');
     }

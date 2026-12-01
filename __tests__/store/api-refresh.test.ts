@@ -88,4 +88,26 @@ describe('API access-token refresh', () => {
     expect(requests.filter((r) => r === '/api/auth/refresh')).toHaveLength(1);
     expect(requests.length).toBeLessThanOrEqual(5);
   });
+
+  it('a visitor with no session at all costs one request (no refresh, no logout)', async () => {
+    const requests: string[] = [];
+    const NativeRequest = Request;
+    class AbsoluteRequest extends NativeRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init);
+      }
+    }
+    vi.stubGlobal('Request', AbsoluteRequest);
+    vi.stubGlobal('window', { location: { pathname: '/', href: 'http://localhost/' } });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      requests.push(new URL((input instanceof Request ? input : new Request(input)).url).pathname);
+      return Response.json({ success: false, error: 'Not signed in', code: 'NO_SESSION' }, { status: 401 });
+    }));
+    const store = configureStore({
+      reducer: { [apiSlice.reducerPath]: apiSlice.reducer },
+      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(apiSlice.middleware),
+    });
+    await store.dispatch(apiSlice.endpoints.getMe.initiate());
+    expect(requests).toEqual(['/api/auth/me']);
+  });
 });

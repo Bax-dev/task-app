@@ -68,7 +68,8 @@ export async function runAutomations(event: AutomationEvent): Promise<number> {
         console.error(`[automation] rule ${rule.id} failed on task ${task.id}:`, err?.message || err);
       }
     }
-    publishEvent(`events:project:${task.projectId}`, { type: 'TASK_UPDATED', tags: ['Tasks'], ids: [task.id, `project-${task.projectId}`], projectId: task.projectId }).catch(() => {});
+    // Comments too: ADD_COMMENT must show up live on an open task page.
+    publishEvent(`events:project:${task.projectId}`, { type: 'TASK_UPDATED', tags: ['Tasks', 'Comments'], ids: [task.id, `project-${task.projectId}`], projectId: task.projectId }).catch(() => {});
   }
   return applied;
 }
